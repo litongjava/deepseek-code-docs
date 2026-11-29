@@ -1,6 +1,6 @@
 # 本地协调与运行中的会话
 
-在 Linux 上，可以让同一台机器上的 dcl 会话登记到同一个本地协调目录，再用 `dcl sessions live` 查看参与登记的 CLI 会话及其常驻 Worker。列表可用于确认同一会话有哪些前台和执行端、它们在哪个工作区、正在运行还是空闲。本地协调当前只提供可见性，多个实例仍应按[并行使用说明](./data-directory.md#同时运行多个实例)安排各自的任务。
+在 Linux 上，可以让同一台机器上的 dcl 会话登记到同一个本地协调目录，再用 `dcl sessions live` 查看参与登记的 CLI 会话及其常驻 Worker。列表可用于确认同一会话有哪些前台和执行端、它们在哪个工作区、正在运行还是空闲（前台、`supervisor_pid` 与 `child_pid` 的进程映射详见[会话 Worker 与进程模型](./session-worker-and-processes.md)）。本地协调当前只提供可见性，多个实例仍应按[并行使用说明](./data-directory.md#同时运行多个实例)安排各自的任务。
 
 ## 启用登记
 

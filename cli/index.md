@@ -57,6 +57,7 @@ dcl -p "总结 README" < /dev/null           # 一次性任务
 | 团队共享记忆 | [团队同步](./team-sync.md) |
 | 从另一台设备继续会话 | [远程控制](./remote-control.md) |
 | 会话之间互发消息 | [会话消息](./session-messages.md) |
+| 会话、Worker 与进程/PID 关系 | [会话 Worker 与进程模型](./session-worker-and-processes.md) |
 | 一个会话带多个子代理 | [代理团队](./agent-teams.md) |
 | 完整的实战过程 | [用 dcl 修复开源项目 Issue](./case-qwerty-learner.md) |
 | 遇到错误 | [故障排查](./troubleshooting.md) |
@@ -71,6 +72,7 @@ dcl -p "总结 README" < /dev/null           # 一次性任务
 | `dcl --resume <ID>` | 恢复指定会话 |
 | `dcl sessions list` | 列出保存的会话 |
 | `dcl sessions live` | 查看本机已登记的 CLI 会话和 Worker，见[本地协调](./local-coordination.md) |
+| `dcl sessions shutdown-worker <ID>` | 停止指定会话的空闲持久 Worker，见[会话 Worker 与进程模型](./session-worker-and-processes.md) |
 | `dcl lsp` | 查看语言服务器状态 |
 | `dcl --help` | 查看全部参数 |
 

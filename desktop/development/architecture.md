@@ -16,6 +16,8 @@ React 前端（Tauri WebView 或普通浏览器）
 开发时：Vite :5200 提供页面，WebSocket :5201 提供热更新。
 ```
 
+Desktop 与 `dcd-server` 将所有会话回合放在同一个 Rust Bridge 进程内并发执行，不按会话派生持久 Worker 进程（`src-tauri/worker/` 仅用于电脑操作辅助，区别于 CLI 交互模式的[会话 Worker 与进程模型](/cli/session-worker-and-processes)）。
+
 ## 启动握手：端口与密钥
 
 前端不会假设后端一定在 30085，这个地址是运行时由 Rust 下发的：

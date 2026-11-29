@@ -52,7 +52,7 @@ Linux 上可以显式开启[本地协调](./local-coordination.md)，再用 `dcl
 | `data/schedules.sqlite3`、`data/knowledge/`、`data/costs/`、`data/analytics/`、`data/uploads/`、`data/app-studio/` | 定时任务、知识库、成本、分析、上传和 App Studio 数据 |
 | `data/backups/` | 导入或恢复前的备份 |
 | `data/legacy/` | 旧版 `conversations/` 和 `claude-desktop.json` 的迁移目标 |
-| `state/` | 启动、暂存、在线状态、Worker、回合完成、Shell 工作目录、会话环境、运行辅助目录（`hook-once/`、`plugin-runs/`、`skill-runs/`）和各类锁；`state/locks/session/` 是会话存储的锁与初始化标记，`state/presence/` 供[会话消息](./session-messages.md)判断会话是否在线 |
+| `state/` | 启动、暂存、在线状态、Worker（`state/workers/`，见[会话 Worker 与进程模型](./session-worker-and-processes.md)）、回合完成、Shell 工作目录、会话环境、运行辅助目录（`hook-once/`、`plugin-runs/`、`skill-runs/`）和各类锁；`state/locks/session/` 是会话存储的锁与初始化标记，`state/presence/` 供[会话消息](./session-messages.md)判断会话是否在线 |
 | `tasks/` | 可恢复任务：`background/`、`shell/`、`detached-shells/`、`checkpoints/`、`plans/`、`turn-context/`、`design-plans/`、`super-agent/`、`toolscript-jobs/`、`workflows/`、`workplans/`、`wakeups/` |
 | `cache/` | 可重建缓存：环境、MCP 工具快照、工具输出、Git 状态、文件状态、压缩、截图、更新和 `plugins/` 插件缓存 |
 | `diagnostics/` | `request-records/<会话ID>/`、`logs/`、`debug/`、`design-conversions/`、`hook-transcripts/` |
