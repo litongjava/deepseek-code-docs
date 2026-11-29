@@ -13,9 +13,9 @@ dcl -m deepseek-flash --api-format anthropic -p "总结 README 的安装步骤" 
 | 参数 | 作用 |
 |---|---|
 | `-C, --path <dir>` | 项目目录，默认当前目录 |
-| `--output-format text\|json\|stream-json` | 输出格式；`stream-json` 每行一个事件 |
+| `--output-format text\|json\|stream-json` | 输出格式；`json` 输出单个 JSON 文档，`stream-json` 每行一个事件 |
 | `--verbose` | 输出更多事件（配合 `stream-json` 记录完整过程） |
-| `--max-turns <n>` | 限制工具循环轮数；默认不限，模型一直工作到完成任务 |
+| `--max-turns <n>` | 限制每次提交任务（含后台通知唤醒轮）的模型请求预算；默认不限，模型一直工作到完成任务 |
 | `--json-schema <schema>` | 要求最终回复是符合该 JSON Schema 的 JSON，结果在 `json` 输出的 `structured_output` 字段；见[结构化输出](./structured-output.md) |
 | `--permission-mode <mode>` | 权限模式，见[权限模式与工具审批](./permissions.md) |
 | `--allowed-tools <规则>` | 本次启动无需确认即可使用的工具 |
@@ -36,6 +36,17 @@ Warning: no stdin data received in 3s, proceeding without it; redirect stdin fro
 ```
 
 并只使用命令行提示词继续。一旦收到首个字节，就会一直读到 EOF，不设超时。确定没有输入时，使用 `< /dev/null` 可以跳过这 3 秒等待。
+
+## 后台任务等待与自动唤醒
+
+当本轮通过 `Bash(run_in_background: true)`、`Monitor` 或后台 `Agent` 启动了受管后台任务时，`-p` 模式不会立即退出：
+
+- 首个回合结束后，只要会话仍持有运行中的受管后台工作，dcl 会以约 150 ms 间隔在本地异步等待（**不发模型请求、不消耗 token**），任务完成后自动以轻量 `<task-notification>` 唤醒下一轮并继续产出结果。
+- 唤醒通知只包含任务 ID、状态、摘要与 `<output-file>` 路径，不会把完整日志文件塞进上下文；模型被唤醒后按需用 `Read`、`Grep` 或管道自行读取过滤。
+- 若之前已用 `TaskGet` 读到某个托管 Shell 的终态快照，该完成通知会被标记为已认领，不再重复触发唤醒。
+- 使用 `Bash(detach: true)` 启动的常驻服务属于非受管后台进程，不会阻止 `-p` 模式退出。
+- 在 `--output-format json` 模式下，dcl 会暂存中间回合的结果并在最后一个唤醒轮结束后统一写出，确保 `stdout` 始终只包含**一个**可解析的 JSON 文档。
+- 指定 `--max-turns <n>` 时，预算覆盖同一次用户提交期间的全部模型请求（包括通知唤醒轮，即使未启用 `/goal`）；达到上限后不会再发出新的唤醒请求。
 
 ## 中断与请求超时
 

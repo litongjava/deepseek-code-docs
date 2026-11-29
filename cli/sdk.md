@@ -17,7 +17,7 @@ dcl --input-format stream-json --output-format stream-json \
 - `--permission-prompt-tool stdio`：工具审批交给宿主（SDK 模式下默认如此，参数用于兼容）。
 - 其它参数（`--model`、`--system-prompt`、`--allowedTools`、`--max-turns`、`--json-schema`、`--resume` 等）与非交互模式相同。
 
-stdin 关闭后，`dcl` 处理完已排队的消息再退出。
+stdin 关闭后，`dcl` 处理完已排队的消息再退出。如果当前会话仍持有受管后台工作（`Bash(run_in_background: true)`、`Monitor` 或后台 `Agent`），即使上游已经关闭 `stdin`，`dcl` 也会继续在本地零请求等待，待任务完成后按 `<task-notification>` 自动运行通知回合、输出后续 `assistant`/`result` 帧，全部收尾后再退出；`Bash(detach: true)` 启动的非受管常驻服务不会阻塞退出。通知回合同样受 `--max-turns` 约束，并在执行期间继续响应 `interrupt`、`set_permission_mode` 与只读查询控制请求（`mcp_status`、`get_context_usage`、`get_settings`）。
 
 ## 宿主发送的消息
 

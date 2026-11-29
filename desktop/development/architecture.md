@@ -92,7 +92,7 @@ Desktop、移动端和 `dcd-server` 使用同一个 Tokio 运行时配置，工�
 
 ## 鉴权和跨域
 
-Bridge 创建时生成随机 API Key。受保护接口接受 `Authorization: Bearer ...` 或 `x-api-key`。系统状态等少量接口公开，不需要 Key。
+Bridge 创建时生成随机 API Key。受保护接口接受 `Authorization: Bearer ...` 或 `x-api-key`。系统状态等少量接口公开，不需要 Key。`GET /metrics` 监控指标接口默认关闭（返回 `404`），仅在设置 `DEEPSEEK_CODE_ENABLE_METRICS=1` 或使用 `dcd-server --enable-metrics` 启动时开放，基于标准库原子计数直接输出 Prometheus 文本格式，不引入第三方 Prometheus/protobuf 运行时依赖。
 
 桌面前端使用 IPC 获取 Key 后写入请求层读取的 `bridge_api_key`。普通浏览器没有同样的自动获取能力，也不自动共享桌面 WebView 的存储。
 

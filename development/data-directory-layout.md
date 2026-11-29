@@ -210,7 +210,7 @@ dcl 与 Desktop 共用的数据目录（默认 `~/.deepseek-code`）当前是**�
 
 ## 4. 旧路径到新路径
 
-下表与 `crates/core/src/data_layout.rs` 的 `STATIC_MOVES` 一致（共 87 项）。`config.json.bak-*` 和 `debug-*.log` 不在 `STATIC_MOVES` 中，分别按前缀/后缀单独处理。
+下表与 `crates/foundation/src/data_layout.rs`（原 `crates/core/src/data_layout.rs`）的 `STATIC_MOVES` 一致（共 87 项）。`config.json.bak-*` 和 `debug-*.log` 不在 `STATIC_MOVES` 中，分别按前缀/后缀单独处理。
 
 ### 4.1 根锚点（不移动）
 

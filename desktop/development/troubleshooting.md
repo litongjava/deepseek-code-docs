@@ -58,12 +58,13 @@ GitHub 请求由 Bridge 处理。“未连接”时按[GitHub 连接](../guide/q
 npx.cmd tsc --noEmit
 npm.cmd run test:run
 npm.cmd run build
+cargo test --locked -p deepseek-code-foundation -p deepseek-code-toolscript -p deepseek-code-computer-use --lib
 cargo test --locked -p deepseek-code-core --lib --tests
 cargo test --locked -p deepseek-code-desktop
 cargo check --locked -p deepseek-code-desktop --all-targets
 ```
 
-前端的 `build` 脚本执行 Vite 构建，不应把构建成功等同于独立 TypeScript 类型检查通过，类型检查用 `npx.cmd tsc --noEmit`。业务逻辑在共享引擎 `deepseek-code-core` 中，修改引擎时两组 Rust 测试都要跑。Rust 检查需要完整本机构建环境。
+前端的 `build` 脚本执行 Vite 构建，不应把构建成功等同于独立 TypeScript 类型检查通过，类型检查用 `npx.cmd tsc --noEmit`。核心引擎已按依赖层拆出 `deepseek-code-foundation`、`deepseek-code-toolscript` 与 `deepseek-code-computer-use` 三个独立 crate，业务逻辑主体仍在 `deepseek-code-core`（含按 `desktop` feature 门控的前端专用模块）；core 与 CLI 集成测试各自整合为 8 个主题二进制，修改底层引擎或共享 crate 时需按改动范围同步运行对应 Rust 测试。Rust 检查需要完整本机构建环境。
 
 插话消息支持文本、图片和附件。队列提交使用 `UserContent`（字符串或内容块数组），写入聊天状态的 `ChatMessage.content` 时保留文本字符串，并将内容块数组序列化为 JSON 字符串。消息渲染器会解析内容块，保持附件预览与恢复会话后的展示一致。遇到 `UserContent` 不能赋值给 `string` 的类型错误时，检查这两个数据格式的转换。
 
