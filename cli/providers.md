@@ -16,7 +16,7 @@
 
 每个会话保存自己的提供商和模型。重启、从另一个终端恢复或交接给 Worker 时，会继续使用原绑定。要改用其他模型，请在会话中显式切换，或在恢复命令中指定 `--model provider::model`。
 
-切换提供商或模型后，历史里由旧模型签发的加密思考不会被回放：Responses 的 `encrypted_content`、Anthropic 的 thinking 签名只对签发它们的账号和模型有效。dcl 保留可读摘要、丢弃无法验证的不透明状态，会话不会因此中断；只有在同一提供商和模型内继续对话时才原样回放。若原会话此前做过 GPT Responses 原生压缩，切换到 DeepSeek 等异源模型后的首次提问或手动 `/compact` 也会自动从保留的可读历史惰性重压缩为当前模型兼容的新边界，并原样保留边界之后的跟进对话与当前提问（详见[Responses 原生压缩](./context-and-cost.md#responses-原生压缩)）。
+切换提供商或模型后，历史里由旧模型签发的加密思考不会被原样回放：Responses 的 `encrypted_content`、Anthropic 的 thinking 签名只对签发它们的账号和模型有效，无法验证的不透明状态会被丢弃，会话不会因此中断。Responses 的可读明文摘要不在此列：目标模型允许时（见 [Responses 推理状态与跨轮回放](#responses-推理状态与跨轮回放)），dcl 会剥掉 `encrypted_content` 和该项的 `id`，只把明文部分继续发送。若原会话此前做过 GPT Responses 原生压缩，切换到 DeepSeek 等异源模型后的首次提问或手动 `/compact` 也会自动从保留的可读历史惰性重压缩为当前模型兼容的新边界，并原样保留边界之后的跟进对话与当前提问（详见[Responses 原生压缩](./context-and-cost.md#responses-原生压缩)）。
 
 常见用法：
 
@@ -251,6 +251,7 @@ dcl config reset                     # 只删除 CLI 管理的提供商和偏好
 - `models[].enabled`：设为 `false` 后不出现在 `/model` 列表里。
 - `models[].context_window`：上下文窗口，用来判断什么时候压缩历史；`max_tokens` 是单次输出上限，不填时按 8192 处理。
 - `gpt-6-astra` 未填写 `context_window` 时默认使用 256000 tokens（256K），已保存但未设置窗口的模型也会在运行时使用该默认值；显式设置的窗口保持优先。上下文窗口与单次输出上限分别配置。
+- `models[].reasoning_replay`：Responses 推理项的回放能力，可选 `none`、`encrypted`、`plaintext`、`both`。未填写时按模型名推断：`gpt-4.1`、`gpt-4o`、`gpt-5`、`gpt-6`、`o1`、`o3`、`o4`、`codex`、`chatgpt` 开头的模型为 `both`，其余为 `plaintext`。`plaintext` 和 `both` 允许切换模型后继续发送异源明文摘要，`encrypted` 只在同一提供商和模型内回放，`none` 完全关闭回放。某个端点拒绝异源明文时，把它设为 `encrypted`。
 - `enabled`：整个提供商设为 `false` 后，`/provider` 不再列出。
 - `default_provider_id`：新会话默认使用的提供商，也可以给某个提供商写 `is_default: true`。
 
@@ -271,11 +272,14 @@ JSON 写错时，启动会报 `Invalid config` 并指出文件位置；dcl 不�
 
 ### Responses 推理状态与跨轮回放
 
-使用 `openai-responses`（`store: false` 无状态传输）时，只要请求仍处于签发该状态的同一提供商和模型下，dcl 会按以下规则保留并回放推理项：
+使用 `openai-responses`（`store: false` 无状态传输）时，dcl 会按下述规则保留并回放推理项。回放范围由目标模型的 `reasoning_replay` 能力决定，字段含义见[手工编辑 config.json](#手工编辑-config-json)。
 
-- **同轮明文摘要与加密推理**：除携带 `encrypted_content` 的推理项外，部分经透传代理的模型（如 `deepseek-v4.1-flash`）只返回明文 `summary` 或 `content`（不包含 `encrypted_content`）。dcl 会按原始顺序回放同源的非空明文或加密推理项，丢弃只有空壳字段的项，不会在本地伪造推理 ID；切换模型或提供商后，异源推理项会被安全省略。
-- **跨用户轮次 `encrypted_content` 持久化**：主请求完成且服务端返回了携带非空 `encrypted_content` 的 `reasoning` 项时，dcl 会将该步的推理状态随请求轨迹持久化保存在会话数据库中。在同一提供商和模型内发起下一轮对话、恢复会话或分支会话（fork）后，历史中各工具步及最终回复步保存的 `encrypted_content` 会自动恢复并继续原样回放；未经数据库持久化确认的状态会在边界校验时剥离。
-- **轮内中途插队与自动压缩重载**：当模型还在工具循环中执行、用户发送排队/插队（steer）消息或触发轮内历史重载前，共享核心引擎会先将本轮已完成步骤的请求快照（包含 `encrypted_content`）统一刷新进 `session.db`，CLI、Desktop、子代理与 SDK 共享这一行为，不会因中途重载而丢失当轮前几步的推理状态或破坏前缀缓存。
+- **同源推理项原样回放**：同一提供商和模型签发的推理项按原始顺序回放。携带 `encrypted_content` 的项，以及经透传代理只返回明文 `summary` / `content` 的项（如 `deepseek-v4.1-flash`），都会保留；只有空壳字段的项会被丢弃。dcl 不会在本地伪造推理 ID，也不会把展示用的思考文本当作推理项发送。
+- **异源推理项按能力降级**：切换提供商或模型后，密文和 `id` 都属于签发方，不能复用。目标模型为 `plaintext` 或 `both` 时，dcl 会剥掉 `encrypted_content` 和 `id` 后发送明文部分；目标为 `encrypted` 或 `none`、或者该项只有密文时，整条省略。保留异源 `id` 会让按 ID 解析服务端状态的接口直接报 `Item with id ... not found`，所以即使目标接受明文也不能带。
+- **跨用户轮次持久化**：主请求完成且服务端返回了非空推理项时，dcl 会将该步的推理状态随请求轨迹持久化保存在会话数据库中；`encrypted_content` 与明文 `summary` / `content` 都满足保存条件。在同一提供商和模型内发起下一轮对话、恢复会话或分支会话（fork）后，历史中各工具步及最终回复步保存的推理项会自动恢复并继续回放；未经数据库持久化确认的状态会在边界校验时剥离。
+- **轮内中途插队与自动压缩重载**：当模型还在工具循环中执行、用户发送排队/插队（steer）消息或触发轮内历史重载前，共享核心引擎会先将本轮已完成步骤的请求快照（包含推理项）统一刷新进 `session.db`，CLI、Desktop、子代理与 SDK 共享这一行为，不会因中途重载而丢失当轮前几步的推理状态或破坏前缀缓存。
+
+服务端是否返回推理项由模型和思考强度决定，没有返回推理项的轮次自然也没有可回放的内容。例如 `gpt-6.2-astra` 经本地 Responses 代理在 `--effort high` 时返回 0 条推理项，`--effort max` 时同时返回 `encrypted_content` 和明文 `summary`。
 
 ## 流式请求超时与重试
 
