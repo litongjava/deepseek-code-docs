@@ -8,7 +8,7 @@ Desktop 与 CLI（dcl）共用同一个数据目录，默认是用户主目录�
 
 | 路径 | 内容 |
 |---|---|
-| `global.db` | 会话目录库，保存会话清单、项目及共享设置；`-wal`、`-shm`、`-journal` 是配套文件 |
+| `global.db` | 会话目录库（当前架构版本 v18，所有表带 `deepseek_code_` 前缀），保存会话清单、项目及共享设置；`-wal`、`-shm`、`-journal` 是配套文件 |
 | `layout.json`、`README.md` | 布局版本、迁移状态和初始化说明 |
 | `AGENTS.md`、`CLAUDE.md` | 用户级全局指令 |
 | `skills/` | 个人技能；内置技能在 `skills/bundled/`，启停状态在 `config/skill-states.json` |
@@ -48,6 +48,8 @@ Desktop 与 CLI（dcl）共用同一个数据目录，默认是用户主目录�
 备份后查看维护者的版本说明，再安装或构建新版本。启动后验证会话、供应商、项目与关键扩展。
 
 从共享数据库升级到分库版本后，新会话列表起初为空。新版不会打开、改名或删除 `deepseek_code.db` 及其 WAL/SHM 文件。旧历史仍可用旧版 dcl 查阅，新建会话保存在分库中。
+
+已有分库数据目录升级到当前版本时，`global.db`（v17 → v18）、`session.db`（v16 → v17，包含全表 `deepseek_code_` 前缀重命名与 `message_trajectory` 拆分迁移至 `deepseek_code_message_trajectory_requests`）以及外围独立 SQLite 库均会在首次打开时自动完成结构升级与数据迁移，详见[数据目录 · 数据库表结构与自动升级](/cli/data-directory#数据库表结构与自动升级)。
 
 ## 布局迁移
 

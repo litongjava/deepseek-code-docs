@@ -35,14 +35,14 @@ Linux 上可以显式开启[本地协调](./local-coordination.md)，再用 `dcl
 
 | 路径 | 内容 |
 |---|---|
-| `global.db` | 全局目录（SQLite），保存会话清单、项目及共享设置；`-wal`、`-shm`、`-journal` 是配套文件，移动或备份时必须一起保留 |
+| `global.db` | 全局目录（SQLite，当前架构版本 v18），保存会话清单、项目及共享设置；所有表名统一带 `deepseek_code_` 前缀，由 `global_schema.sql` 统一建表；`-wal`、`-shm`、`-journal` 是配套文件，移动或备份时必须一起保留 |
 | `layout.json` | 布局版本和迁移状态；不要编辑或删除 |
 | `README.md` | 首次初始化时生成的说明文件 |
 | `AGENTS.md`、`CLAUDE.md` | 用户级全局指令，见 [`#` 写入项目说明](./memory-notes.md) |
 | `skills/` | 个人技能；随附技能在 `skills/bundled/`，启停状态在 `config/skill-states.json` |
 | `mcp-servers.json`、`mcp-servers.lock` | 应用级 MCP 配置和锁，见 [MCP](./mcp.md) |
 | `config/` | 供应商和用户配置：`config.json`、`settings.json`、`providers.json`、`keybindings.json`、`tips.json`、`customization.json`、`skill-states.json`、`mcp-states.json`、`agent-models.json`、`remote-control.json`、`github-token.json`、`startup-prompts.json`、`cli.json`、`statusline.json`、`composio_config.json`、`orchestrator.toml`、`anthropic-oauth.dat`/`.lock`、`scroll-speed`，以及 `backups/` |
-| `data/sessions/<storage_key>/session.db` | 每个会话独立的 SQLite 数据库（当前架构版本 v16），保存消息、工具调用和请求历史；`tool_calls` 通过 `request_id` / `provider_call_id` 关联 `model_requests`，支持按步精确重放每轮思考与工具调用，并去重恢复工具图片输出 |
+| `data/sessions/<storage_key>/session.db` | 每个会话独立的 SQLite 数据库（当前架构版本 v17），保存消息、工具调用和请求历史；所有表名统一带 `deepseek_code_` 前缀，由 `session_schema.sql` 统一建表；`deepseek_code_tool_calls` 通过 `request_id` / `provider_call_id` 关联 `deepseek_code_model_requests`，请求轨迹按单次请求拆行存入 `deepseek_code_message_trajectory_requests`，支持按步精确重放每轮思考与工具调用，并去重恢复工具图片输出 |
 | `data/global-blobs/` | 共享附件和导出正文 |
 | `data/session-tasks/` | 旧版 `tasks/` 的会话任务数据库迁到这里；`projects/` 保存项目任务数据库 |
 | `data/workspaces/` | 应用托管的会话工作区 |
@@ -61,6 +61,25 @@ Linux 上可以显式开启[本地协调](./local-coordination.md)，再用 `dcl
 `config/config.json` 保存提供商和模型；首次启动时粘贴的 API Key 也存在这里，文件只有你自己可读。`config/settings.json` 可以配置 hooks（会执行命令），所以模型修改数据目录里的文件时，总是需要你确认（`data/workspaces/` 子目录除外）。
 
 开启[请求记录](./request-recording.md)后，原始模型请求与响应保存在 `diagnostics/request-records/<会话ID>/`。正文不脱敏；超过 14 天未修改、且没有正在写入记录的会话目录会在后续写入时自动清理。备份或分享数据目录时，请同时检查这些文件。
+
+## 数据库表结构与自动升级
+
+所有 SQLite 数据库（核心分片库与外围独立库）的表名均统一使用 `deepseek_code_` 前缀，并按库收口为统一建表入口：
+
+| 数据库 | 当前版本 | 统一建表入口 | 主要变更与核心表 |
+|---|---|---|---|
+| `global.db` | v18 | `crates/core/src/db/session_store/global_schema.sql` | 共 72 张 `deepseek_code_*` 表（如 `deepseek_code_conversations`、`deepseek_code_projects`、`deepseek_code_session_inbox`、`deepseek_code_sa_tasks` 等）；旧版 v17 及更早库打开时自动将表重命名为 `deepseek_code_*` |
+| `data/sessions/<storage_key>/session.db` | v17 | `crates/core/src/db/session_store/session_schema.sql` | 共 39 张 `deepseek_code_*` 表（如 `deepseek_code_messages`、`deepseek_code_model_requests`、`deepseek_code_tool_calls`、`deepseek_code_request_blobs`、`deepseek_code_message_trajectory_requests` 等）；旧版 v16 及更早库打开时自动重命名并迁移轨迹数据 |
+| 外围独立库（`memory.sqlite3`、`http-grants.db`、`session-tasks/`、`schedules.sqlite3`、`agent-messages.sqlite3`、`team-server.sqlite3` 等） | — | `crates/core/src/db/peripheral_schemas.rs` | 打开时自动将旧无前缀表重命名为 `deepseek_code_*` 并执行幂等建表 |
+
+### 请求轨迹表拆分（`deepseek_code_message_trajectory_requests`）
+
+v17 起不再使用按消息整行存储大 JSON 数组的旧 `message_trajectory(message_id, requests_json)` 表，改为按请求粒度拆行的 `deepseek_code_message_trajectory_requests`（主键 `(message_id, seq)`）：
+
+- **重复头部外置去重**：`systemPrompt`、`tools`、`systemMessages` 继续按内容哈希存入 `deepseek_code_request_blobs`，通过独立列 `system_prompt_ref`、`tools_ref`、`system_messages_ref` 引用；
+- **跨轮推理独立成列**：`providerReasoning` 拆出至 `provider_reasoning_json` 列，压缩边界校验与跨轮推理回放（`reasoning_replay`）可直接按列读取，无需扫描大 JSON 数组；
+- **响应块去冗余**：存在 `request_id` 的请求直接复用 `deepseek_code_model_requests.response_blocks_json`（零双写），仅匿名快照内联保存 `response_blocks_json`；
+- **自动迁移**：打开 v16 及更早的 `session.db` 时，系统会自动把旧 `message_trajectory.requests_json` 逐条拆分迁移至新表并删除旧表，同时重算 `deepseek_code_projection_state.transcript_bytes`。
 
 ## 布局迁移
 
