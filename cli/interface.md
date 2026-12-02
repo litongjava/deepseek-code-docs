@@ -194,13 +194,16 @@ esc to interrupt                deepseek-flash · ● high · ~/code/app
 | `/vim` | 切换 [vim 模式](./vim-mode.md) |
 | `/rename 名称` | 给会话命名 |
 | `/clear` | 开始新的对话；别名 `/new`、`/reset` |
-| `/restart` | 重启 dcl：替换当前进程并在当前对话里继续，启动参数保留，改过的 `config/config.json` 和更新后的二进制会重新加载 |
+| `/restart` | 重启 dcl，重新加载配置和二进制，恢复当前会话并等待输入 |
+| `/restart --continue` | 重启并恢复当前会话，然后自动执行一次 `/continue`，无需再按键；只对本次重启生效 |
 | `/config` | 设置对话框；别名 `/settings` |
 | `/exit` | 退出，并提示用 `dcl --resume 会话ID` 恢复；在被其他 worker 占用的只读观察视图中执行时仅离开当前视图，不会停止对端正在运行的会话 |
 
 旧版的 `/radio`、`/stickers`、`/mobile` 和 `/release-notes` 已移除。
 
 `/resume [ID]` 恢复历史并等待输入；`/continue` 显式继续当前会话。任务还在后台运行时，`/continue` 直接接回这个任务，不会重新执行。
+
+在交互式主会话中，模型也可以调用 `Restart` 工具。`Restart({})` 会等当前回合结束后重启，恢复会话并等待输入；如果希望模型重启后接着做未完成的任务，可以让它调用 `Restart({"auto_continue": true})`。
 
 ## 思考等级、状态与粘贴
 
