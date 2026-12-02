@@ -17,6 +17,7 @@
 
 | 键 | 默认 | 作用 |
 |---|---|---|
+| `assistant_name` | `deepseek code` | 模型在内置系统提示词中的名称，见[助手名称](#助手名称) |
 | `spinnerTipsEnabled` | `true` | 运行中是否在状态行下显示提示，见[运行提示](./tips.md) |
 | `promptSuggestionEnabled` | `true` | 一轮结束后是否生成下一句建议，见[建议补全](./suggestions.md) |
 | `summarize_long_command_output` | `true` | 为模型标出长命令输出中省略的字节、整行和相关原文，见[发给模型的工具结果](./context-and-cost.md#发给模型的工具结果) |
@@ -32,6 +33,19 @@
 | `resourceMonitor` | 默认启用 | 内置宿主机 CPU、内存与磁盘压力监控，见[系统资源监控](#系统资源监控) |
 
 `localCoordination.enabled` 和 `localCoordination.registry` 是 `localCoordination` 对象中的字段。嵌套写法见[启用登记](./local-coordination.md#启用登记)。
+
+## 助手名称
+
+`assistant_name` 决定内置系统提示词开头的 `You are …` 使用哪个名字。名称可以包含中文和空格，不能换行。命令行中给带空格的名称加引号：
+
+```bash
+dcl config set assistant_name "星河 助手"
+dcl config set assistant_name ""          # 恢复默认名称 deepseek code
+```
+
+交互会话中打开 `/config`，搜索 `assistant_name` 即可选中 **Assistant name**。也可以直接输入 `/config assistant_name` 查看当前名称，输入 `/config assistant_name 星河 助手` 设置，或输入 `/config assistant_name clear` 恢复默认；原来的 `assistant-name` 写法仍可用。
+
+修改会在下一轮生成提示词时生效，不改写会话历史。向内置提示词追加指令时仍使用这个名字；如果你用自定义文本完整替换了系统提示词，应用不会在其中插入或替换名字。
 
 ## 请求记录
 
