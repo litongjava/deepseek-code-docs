@@ -7,7 +7,8 @@ Mode 用于按工作场景组合不同的 **MCP 服务** 与 **Skill（技能）
 - 首次使用或未做任何自定义时，默认激活内置模式 `code`（`Code`）。
 - `code` 模式默认沿用全局已启用的 MCP 服务和 Skill 状态（未安装 MCP 时显示 `0/0 MCPs`，Skill 只统计默认或手动开启的数量，例如 `5/39 skills`）。
 - `code` 是内置默认模式，不可删除，但可以在面板中修改其名称、描述或自定义其启用的 MCP 与 Skill 列表。
-- 模式配置持久化保存在[数据目录](./data-directory.md)下的 `config/modes.json`。
+- 模式配置与各工程的激活记录持久化保存在[数据目录](./data-directory.md)下的 `config/modes.json`（`workspace_modes` 按规范化后的工程目录路径独立记忆，每个工程互不干扰；未单独设置过的工程默认使用 `code`）。
+- **不同 mode 之间的工具启停完全隔离**：在会话内通过 `/mcp`、`/tools`、`/skills` 禁用或启用某个 MCP 服务或 Skill 时，只修改当前 mode 的配置并同步启停当前会话的 MCP 进程，不会改写全局 `mcp-servers.json` 或影响其他 mode（例如在 `code` 模式下禁用 `mobile-mcp`，另一个工程进入 `android` 模式后 `mobile-mcp` 仍保持启用并自动启动）。
 
 ## 打开 `/mode` 交互面板
 
