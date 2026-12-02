@@ -55,7 +55,7 @@ Super Agent
 
 Super Agent 复用 dcl 已有的基础设施，而不是另起一套：
 
-- **独立会话**：Coder、Reviewer 是 Router 会话树中的子会话，与 `Agent` 工具启动的子代理相同，可以用 `/subagents` 切换消息视图、用 `/list-agents` 查看会话树，见[交互界面](./interface.md#切换子代理消息视图)。
+- **独立会话**：Coder、Reviewer 是 Router 会话树中的子会话，与 `Agent` 工具启动的子代理相同，可以在父会话用 `/subagents` 查看直属子代理及其消息，见[交互界面](./interface.md#切换子代理消息视图)。
 - **工作树隔离**：每个任务的 Git 工作目录与 `Agent` 工具的 `isolation: "worktree"` 采用同样的机制，工作树绑定到子会话，父会话目录保持原样，见[内置工具](./tools.md)。
 - **计划审批**：Coder 的 Plan Mode 就是[计划模式](./plan-mode.md)。子代理调用 `ExitPlanMode` 时返回计划和审阅结果，由主代理统一请求实施审批，这正是 Router 汇总审批的基础。
 - **权限继承**：父会话切换权限模式时，运行中的子代理在后续工具检查时跟随新模式，见[权限模式与工具审批](./permissions.md)。
@@ -378,7 +378,7 @@ review_request:
 
 **只给 Coder ID 或完成摘要是不够的。** Reviewer 必须能通过 `coder.session_id` 查到实际执行记录。
 
-会话被重建时，保留前后会话的关联；用到 Subagent 时，也能沿调用关系查到相关子会话，避免分析遗漏。dcl 的会话树已经记录父子关系，`/list-agents` 能列出当前会话树中的父级、同级和子级 Agent。
+会话被重建时，保留前后会话的关联；用到 Subagent 时，也能沿调用关系查到相关子会话，避免分析遗漏。dcl 记录了会话的父子关系。用 `/subagents` 查看当前会话直接启动的子代理；要跨项目查看主会话和子代理，用 `/agents`。
 
 ### 6.2 会话查询能力
 

@@ -84,7 +84,7 @@ esc to interrupt                deepseek-flash · ● high · ~/code/app
 - 运行中的输入框和空闲时一样可以输入多行，真正分行显示；多行内容中用 `↑`、`↓` 在行间移动光标。
 - 输入框为空时按 `↑`，把还没被模型读到的消息全部取回输入框，可以修改后重发，也可以清空来撤回。`Enter` 发送和 `Tab` 排队的消息都能取回。
 - 以 `/`、`!`、`# ` 开头的输入不会插进这一轮，等这一轮结束后执行。
-- 运行中输入 `/`，弹出的列表只包含运行中就能执行的命令：`/agents`、`/btw`、`/background`、`/copy-session-id`、`/goal`、`/list-agents`、`/status`、`/subagents`、`/tasks`。
+- 运行中输入 `/`，弹出的列表只包含运行中就能执行的命令：`/agents`、`/btw`、`/background`、`/copy-session-id`、`/goal`、`/status`、`/subagents`、`/tasks`。
 
 运行中的命令菜单支持 `↑`、`↓` 跨过当前五条可见项继续选择，也可用 `PageUp`、`PageDown` 移动五项；选中项始终保持可见。`/copy-session-id` 将完整会话 ID 复制到系统剪贴板。
 
@@ -112,7 +112,7 @@ esc to interrupt                deepseek-flash · ● high · ~/code/app
 
 - 主回合结束时显示后台 Agent 数量与 `ready for input; completion will notify`，可以立即继续输入；
 - 输入框下方列出 `● main` 和每个运行中的子代理（类型、说明、已用时间、输出 token 数），提示 `↓ to manage`；
-- 子代理面板与 `/agents` 根据当前执行状态展示活跃项。面板为每个运行中的子代理各留一行，前台、后台都会显示；终端标题的后台标记只统计后台任务。后台任务心跳失联后退出活跃列表，完成、失败或取消后也不再累计计时。失联记录仍可在 `/tasks` 查看，时长停在最后心跳并标注结果未知；心跳恢复后重新显示为活跃任务。
+- 输入框下方的子代理面板只展示活跃项，为每个运行中的子代理各留一行，前台、后台都会显示；终端标题的后台标记只统计后台任务。后台任务心跳失联后退出活跃列表，完成、失败或取消后也不再累计计时。失联记录仍可在 `/tasks` 查看，时长停在最后心跳并标注结果未知；心跳恢复后重新显示为活跃任务。
 - 耗时不足一分钟显示 `8s`，不足一小时显示 `2m 8s`，一小时及以上显示 `1h 2m 8s`，主任务状态行、子代理行与任务详情使用同一格式。
 - 运行期间或等待输入时双击 Agent 行，在右侧查看该子代理的执行记录，内容定期刷新；侧栏保留最近 20 条消息及每条消息最近 30 次工具调用，长正文取末尾片段，便于快速查看最近进展；按 `Esc` 关闭，方向键可滚动。
 - 前台子代理执行时，状态行显示 `Waiting for foreground agent`；后台子代理允许主任务继续。面板累计子代理各次请求的输出 token，实时记录与已保存记录按请求 ID 去重。前台流式输出尚未收到精确统计时显示带 `~` 的估算值，精确统计到达后替换；没有输出与统计时显示 `pending`。子代理统计独立于主会话。
@@ -126,7 +126,11 @@ esc to interrupt                deepseek-flash · ● high · ~/code/app
 
 如果恢复的会话所绑定的项目目录或 worktree 已从磁盘删除，交互模式会进入**缺失目录只读模式**：提示符变为 `… `，页脚状态显示 `■ read-only · directory missing`（无 `shift+tab to cycle`），模型标签附带 `read-only (directory missing)`，并且不会运行外部状态行脚本或自动刷新工作区 diff。普通消息、`/multiline`、行尾 `\`、`!` 命令、`# ` 笔记及修改类斜杠命令都会被直接拒绝（不进入多行拼接，也不把被拒文本塞回输入框）；`Ctrl+O`、`/history`、`/export`、`/copy`、`/status` 和 `/resume`（默认展开 `[all]` 视图，缺失目录条目带 `[missing]` 标注）照常可用。详见[恢复会话](./index.md#常用命令)。
 
-**`/memory` 和 `/agents`**：`/memory` 列出用户、项目、本地三份说明文件（位置和大小），选中后打开编辑，也可以查看当前加载的项目说明。`/agents` 显示当前会话家族中正在执行的 Agent（包含父级、同级和子级），逐项列出会话 ID、运行状态、任务及可用的当前工具信息；等待审批时给出提示。空闲和模型执行期间均可使用，不会启动模型。仅有保存记录或打开终端的空闲会话不算活跃；没有活跃项时明确显示空状态。`/agents definitions` 查看可委派的代理类型，原有 `/list-agents definitions` 也可使用；`/agents model` 查看或设置各代理类型的默认模型，见[内置工具](./tools.md)中的 Agent 一节。
+**`/memory`** 列出用户、项目、本地三份说明文件（位置和大小），选中后打开编辑，也可以查看当前加载的项目说明。
+
+**`/agents` 与 `dcl agents`** 打开同一个 Agent 任务中心，按项目列出当前数据目录里的会话，包括不再运行的历史会话。`Tasks` 是任务名称；`Type` 位于 `Status` 左侧，`main` 表示主会话，`sub` 表示子代理；`Updated` 显示上次更新距今多久。用 `↑`、`↓` 选择任务，右侧 `Task details` 显示所选任务的模型、推理强度、项目和提示词。`Tab` / `Shift+Tab` 在 `All`（全部）、`Needs you`（需要你处理）、`Working`（工作中）、`Ready`（就绪）、`Inactive`（不活跃）之间切换；`g` 切换分组，`Esc` 退出。从 shell 运行 `dcl agents` 并重定向输出时，得到文本列表，不需要操作面板。
+
+要查看可委派的代理**类型定义**而不是会话，使用 `/agents definitions` 或 `dcl agents list`；`/agents model` 和 `dcl agents model` 用于查看或设置各代理类型的默认模型，见[内置工具](./tools.md)。
 
 **需要你回答时**：工具审批在输入框的位置显示选项菜单，用 `↑`/`↓` 和 `Enter` 或数字键选择，见[审批提示](./permissions.md#审批提示)。计划审批等需要输入文字的问题，提示行会高亮显示"↑ Answer the question above"，输入框前缀变成 `Answer ›`。
 
@@ -186,6 +190,7 @@ esc to interrupt                deepseek-flash · ● high · ~/code/app
 | `/compact` | 压缩上下文，完整记录仍保留在存档里，见[上下文用量与费用](./context-and-cost.md) |
 | `/usage`、`/cost` | 本次会话的 token 用量和费用 |
 | `/copy` | 复制模型最近一条回答，`/copy 2` 复制倒数第 2 条。和 Claude Code 一样，同时写入系统临时目录下的 `deepseek-code/response.md`；没有系统剪贴板工具时通过终端（OSC 52）复制 |
+| `/favorite` | 把当前会话最近一条助手回复的 Markdown 正文写入 `<data-dir>/knowledge/favorites/<标题>.md`。模型根据这条回复生成文件名，成功后显示 `saved to <实际路径>`；同名收藏不会覆盖旧文件 |
 | `/export` | 导出整个对话：选择复制到剪贴板或保存为文件；`/export 文件名` 直接保存 |
 | `/rewind` | [回退](./rewind.md)代码或对话；别名 `/checkpoint` |
 | `/ide` | 选择要连接的编辑器（列出打开了当前项目的编辑器，最后一项 None 断开）；没有可连接的编辑器时只提示一行。`/ide status` 显示详细状态 |
@@ -225,7 +230,7 @@ esc to interrupt                deepseek-flash · ● high · ~/code/app
 
 屏幕历史是当前 CLI 进程的显示缓存，与发给模型的会话消息分开，不会自动增加模型上下文或 token 用量。手动发送的文字、模型调用工具获得的结果仍按正常会话流程进入上下文。
 
-收到 Agent 消息时，对话直接显示发送者、消息 ID、投递状态和正文。等待输入时收到的消息也保留在屏幕历史中，切换 Compact 视图或调整窗口大小后可继续回看。`queued` 表示已排队，内容在模型的下一个安全边界进入上下文，不能把通知当成模型已处理。运行中或等待输入时都可用 `/list-agents inbox`、`/list-agents sent` 回查；`/list-agents` 默认只显示本会话的父级、同级和子级 Agent，不混入同项目的其他历史会话。
+收到 Agent 消息时，对话直接显示发送者、消息 ID、投递状态和正文。等待输入时收到的消息也保留在屏幕历史中，切换 Compact 视图或调整窗口大小后可继续回看。`queued` 表示已排队，内容在模型的下一个安全边界进入上下文，不能把通知当成模型已处理。用 `/subagents inbox` 或 `/subagents sent` 回查收件箱或已发消息。
 
 活动回合期间若宿主机 CPU、内存或工作区磁盘持续超限，对话区和常驻 Worker 前端会显示 `● System resource warning: <摘要>` 提示，并在下一个工具边界通知模型注意资源压力；空闲时不唤醒会话。阈值与开关见[系统资源监控](./settings.md#系统资源监控)。
 
@@ -235,11 +240,11 @@ esc to interrupt                deepseek-flash · ● high · ~/code/app
 
 ### 切换子代理消息视图
 
-输入 `/subagents` 打开当前会话树的代理选择列表。列表显示 Main、子代理名称、类型与会话 ID，`(current)` 标识当前输入所属会话；已经完成的子代理也可查看。独立历史会话不会混入列表。
+输入 `/subagents` 打开与 `/agents` 相同布局的任务中心，但列表和筛选计数都只包含**当前会话直接启动的子代理**。每行的 `Type` 都是 `sub`；已完成的子代理也能查看。主会话、父级、同级、孙级代理和其他会话均不列入。这个命令替代了旧的 `/list-agents`。
 
 主回合结束且仍有后台代理运行时，屏幕显示 `Use /subagents to switch between this session's subagents`，可立即进入查看。
 
-- `↑`、`↓` 选择，`Enter` 查看代理自己的最近用户消息、助手回复和工具记录；选择当前会话返回主对话。
+- `↑`、`↓` 选择子代理并更新右侧详情；`Enter` 查看它的最近用户消息、助手回复和工具记录。
 - `Alt+←`、`Alt+→` 切换上一个或下一个代理，也可直接在主对话使用，输入草稿会保留。
 - 查看消息时用方向键、PageUp/PageDown 或鼠标滚轮滚动；`Esc` 返回列表，再按 `Esc` 返回主对话。
 
