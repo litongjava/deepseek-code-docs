@@ -63,13 +63,13 @@
 | 条目粒度 | 一个文件一个问题 | 便于按症状更新、合并、删除 |
 | 必填字段 | `name`、`description` | 索引只需要这两项；正文按需读取 |
 | 索引来源 | 每次运行时扫描目录生成 | 不维护第二份索引文件，不会漂移 |
-| 注入位置 | MEMORY.md 索引之后、CLI 前端说明之前 | 所有「模型已有的知识」连续成段，且在稳定前缀里 |
+| 注入位置 | 首条用户消息中，可加载工具清单之前 | Experience 索引在会话内保持稳定 |
 | 冻结 | 首请求写 `.experience.json`，之后逐字重放 | 与 `loadable_tools`/`skills` 一致，保护前缀缓存 |
 | 压缩后 | 重放同一冻结块，不重新扫描 | 用户明确要求「重新附到剩下的第一条用户消息」 |
 | 会话内新增 | `set_changes` 一次性提醒 | 冻结块不改写，但模型能知道新条目已登记 |
 | 写入方式 | 模型用普通 `Write`/`Edit` | 不新增工具，权限与审计沿用现有路径 |
 | 解析 | 只读每个文件前 8 KiB 的 frontmatter | 控制每轮扫描成本 |
-| 上限 | 120 条 / 8 KiB，超出加截断标记 | 防止索引无限膨胀 |
+| 上限 | 100 条 / 8 KiB，超出加截断标记 | 防止索引无限膨胀 |
 | 开关 | P1 有 experience.enabled，默认开启；/config 可关闭 | 关闭后新会话不注入；当前会话保持冻结 |
 
 ## 5. 目录与文件格式
@@ -237,7 +237,7 @@ No entries yet.
 
 ### 6.4 上限与截断
 
-- 最多列 120 条；按排序取前 120 条。
+- 合并后的提示词索引最多展示 100 条；各目录则按有效条目文件独立计数。某个目录超过 100 条时，主会话可委派子代理选择原件归档。参见[超过 100 条时如何整理](../cli/memory.md#超过-100-条时如何整理)。
 - 块内文本（说明段 + 条目 + 标记，不含 `<system-reminder>` 包装）最多 8 KiB。超出时按整行丢弃末尾条目，直到放得下，然后追加一行：
 
 ```text
@@ -253,20 +253,10 @@ No entries yet.
 `crates/core/src/prompt/mod.rs` 的 `first_message_reminders` 目前顺序是：
 
 ```text
-用户级指令 → 工作环境 → 项目指令 → resident_indexes（MEMORY.md）→ Experience → CLI 前端说明 → 可加载工具 → 技能列表 → 内联技能 → 日期 → Git 快照 → 压缩后恢复的技能 → 会话 Shell/批处理提示（session_tips）
+Experience → 可加载工具 → 技能列表 → 内联技能 → 工作环境 → 常驻记忆索引 → Profile 画像 → 日期 → Git 快照 → 压缩后恢复的技能
 ```
 
-在 `resident_indexes` 之后、`standalone_frontend` 之前插入 Experience：
-
-```rust
-blocks.extend(parts.resident_indexes);
-blocks.extend(parts.experience);
-if parts.standalone_frontend {
-    blocks.push(standalone_frontend_reminder());
-}
-```
-
-同时更新 `SessionReminders` 的文档注释与 `first_message_reminders_keep_the_stable_order` 测试的断言下标。
+未启用的提醒直接跳过。Profile 画像是正文，不是索引；启用时紧接在日期之前。用户和项目指令、CLI 前端说明以及 Shell 使用提示属于系统提示词，不占用这条消息的提醒位置。
 
 ### 7.2 首请求冻结
 
@@ -360,7 +350,7 @@ Removed experience: old-entry
 pub const DIRECTORY: &str = ".agents/experience";
 pub const MAX_FILE_BYTES: usize = 64 * 1024;
 pub const MAX_FRONTMATTER_BYTES: usize = 8 * 1024;
-pub const MAX_ENTRIES: usize = 120;
+pub const MAX_ENTRIES: usize = crate::services::memory_maintenance::LIMIT; // 100
 pub const MAX_INDEX_BYTES: usize = 8 * 1024;
 /// 根目录 + 每个一级子目录各一个，最多扫描这么多根。
 pub const MAX_SCAN_DIRS: usize = 100;
@@ -383,7 +373,7 @@ pub struct Scan {
 pub fn scan(workspace: &std::path::Path) -> Scan;
 /// `- {relative_path} | {name}: {one_line_bounded(description, LISTING_DESCRIPTION_MAX_CHARS)}`（统一 300 字符上限）
 pub fn index_line(entry: &Entry) -> String;
-/// 已按 120 条 / 8 KiB 裁剪；非空时最后一行可能是截断标记。
+/// 已按 100 条 / 8 KiB 裁剪；非空时最后一行可能是截断标记。
 pub fn index_lines(entries: &[Entry]) -> Vec<String>;
 
 /// `experience.enabled`，未设置时为 true。
@@ -438,7 +428,7 @@ pub fn experience_for_session(
 | `sorts_deterministically` | 两次扫描顺序一致，按 name 排序 |
 | `renders_path_first_line` | 行以相对路径开头，`|` 后是名称与描述 |
 | `renders_empty_as_no_entries` | 空列表只有说明段与 `No entries yet.` |
-| `truncates_after_limit` | 121 条产生截断标记，总字节不超 8 KiB |
+| `truncates_after_limit` | 101 条产生截断标记，总字节不超 8 KiB |
 | `does_not_read_body_into_index` | 索引里没有正文标记文本 |
 | `rejects_credential_like_description` | 命中启发式的条目被跳过 |
 | `enabled_defaults_to_true_and_persists` | 未设置返回 true；`set_enabled(false)` 后返回 false |
@@ -447,7 +437,7 @@ pub fn experience_for_session(
 
 在 `crates/core/src/prompt/mod.rs` 的测试模块：
 
-- `first_message_reminders_keep_the_stable_order`：Experience 块位于 MEMORY 索引之后、CLI 前端说明之前。
+- `first_message_reminders_keep_the_stable_order`：Experience 块位于可加载工具清单之前，Profile 画像位于日期之前。
 - `experience_freezes_on_first_request`：第一次返回块并写 `.experience.json`；之后再调用即使条目变化也返回同一字符串。
 - `experience_absent_for_internal_workspace`：传入 `None` 时冻结 `None`，之后不出现。
 - `experience_absent_when_disabled`：`enabled = false` 时冻结 `None`，之后即使打开也不在当前会话出现。
@@ -475,7 +465,7 @@ pub fn experience_for_session(
 
 按 `docs/desktop-regression-tests.md` 的既有格式新增一条：
 
-- 在项目工作区根与 `docs/.agents/experience/` 各放一个条目，新建会话，检查 MEMORY.md 索引之后出现 Experience 块，且不含正文。
+- 在项目工作区根与 `docs/.agents/experience/` 各放一个条目，新建会话，检查可加载工具清单之前出现 Experience 块，且不含正文。
 - 在同一会话里让模型新增一个条目，确认下一轮只有一条变更提醒，首条消息不变。
 - 手动压缩上下文，确认 Experience 块重新附在剩余的第一条用户消息上，且只出现一次。
 - 无项目会话（内部草稿工作区）不出现 Experience 块。
@@ -498,7 +488,7 @@ git diff --check
 ### 10.6 验收清单
 
 - [ ] `/config` 显示 Experience 开关，默认开启；关闭后新会话不出现块，重新打开恢复。
-- [ ] 已有条目时，新会话首请求的 Experience 块位于 MEMORY 索引之后、CLI 前端说明之前。
+- [ ] 已有条目时，新会话首请求的 Experience 块位于可加载工具清单之前，Profile 画像位于日期之前。
 - [ ] 根目录与一级子目录都扫描；三级目录不扫描；隐藏目录与符号链接跳过。
 - [ ] 索引行是 `- 相对路径 | 名称: 描述`，且不含正文。
 - [ ] 同名条目跨根去重，结果确定。
@@ -508,7 +498,7 @@ git diff --check
 - [ ] 子代理首请求同样包含 Experience 块。
 - [ ] 内部草稿工作区不出现块。
 - [ ] 无效、超大、重复、符号链接条目被跳过，请求不失败。
-- [ ] 121 条以上出现截断标记，请求不失败。
+- [ ] 101 条以上出现截断标记，请求不失败。
 - [ ] OpenAI 与 Anthropic 两个协议测试都通过。
 - [ ] `cargo test`、`cargo check`、`git diff --check` 结果记录在交付报告里。
 - [ ] 回归文档已更新；未验证的平台/场景明确标注。
@@ -536,7 +526,7 @@ git diff --check
 
 | 风险 | 处理 |
 | --- | --- |
-| 索引占提示词 | 120 条 / 8 KiB 上限；目录为空时只有一段说明 |
+| 索引占提示词 | 100 条 / 8 KiB 上限；目录为空时只有一段说明 |
 | 二级目录扫描变慢 | 只扫一级子目录，根数量上限 `MAX_SCAN_DIRS`，每轮只扫一次 |
 | 子项目同名条目互相覆盖 | 按 `(name, relative_path)` 确定性去重；需要并存时改名称 |
 | 条目过期误导模型 | 说明段要求删除不再成立的条目；P2 的 doctor 再补检查 |

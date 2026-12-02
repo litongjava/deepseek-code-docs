@@ -59,7 +59,15 @@ dcl config set assistant_name ""          # 恢复默认名称 deepseek code
 
 ## 记忆开关
 
-运行 `/config` 可分别切换 Global、Project、Session、Team memory。前三项默认开启，Team 默认关闭。命令行用 `dcl config memory` 查看全部状态，例如 `dcl config memory team on` 只启用团队记忆；未绑定团队的会话仍不会收到团队索引。关闭某项只停止该作用域的说明与索引提醒，不改变文件权限或删除已有记忆。见[索引位置与可见范围](./memory.md#索引位置与可见范围)。
+在 `/config` 面板中可以分别切换五类记忆：Profile（用户画像）、Global、Project、Session 默认开启，Team 默认关闭。用户画像是跨项目共享的个人资料，不是全局记忆索引；内容与大小限制见[用户画像](./memory.md#用户画像)。
+
+| 操作 | 命令行 | 交互会话 |
+|---|---|---|
+| 查看画像开关 | `dcl config memory profile` | `/config memory profile` |
+| 关闭画像 | `dcl config memory profile off` | `/config memory profile off` |
+| 开启画像 | `dcl config memory profile on` | `/config memory profile on` |
+
+在当前会话显式关闭画像后，下一次模型请求就不再附带画像提醒；已经写入的文件和对话历史不会被删除。用 `dcl config memory` 可查看全部开关。其他记忆也可单独切换，例如 `dcl config memory team on` 只启用团队记忆，未绑定团队的会话仍不会收到团队索引。见[索引位置与可见范围](./memory.md#索引位置与可见范围)。
 
 ## 联网搜索与网页抓取代理
 

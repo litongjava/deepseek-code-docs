@@ -47,6 +47,7 @@ Linux 上可以显式开启[本地协调](./local-coordination.md)，再用 `dcl
 | `data/session-tasks/` | 旧版 `tasks/` 的会话任务数据库迁到这里；`projects/` 保存项目任务数据库 |
 | `data/workspaces/` | 应用托管的会话工作区 |
 | `data/pasted-images/` | 用 `Ctrl+V` 粘贴的图片 |
+| `memory/profile/MEMORY.md` | [用户画像](./memory.md#用户画像)正文；同目录的 Markdown 引用文件按需读取 |
 | `data/memory.sqlite3`、`data/memory/` | 本地记忆归档和 Markdown 记忆文件 |
 | `data/teams/`、`data/agent-memory/`、`data/agent-messages.sqlite3`、`data/team-server.sqlite3` | 团队和代理消息数据 |
 | `data/schedules.sqlite3`、`data/knowledge/`、`data/costs/`、`data/analytics/`、`data/uploads/`、`data/app-studio/` | 定时任务、知识库、成本、分析、上传和 App Studio 数据 |
@@ -97,7 +98,7 @@ v17 起不再使用按消息整行存储大 JSON 数组的旧 `message_trajector
 
 首次使用分库版本时，会话列表起初为空，即使数据目录中已有旧库也是如此。dcl 不打开、改名或删除旧的 `deepseek_code.db` 及其 `-wal`、`-shm` 文件，也不会自动导入旧历史。需要查阅升级前的会话时，可用旧版 dcl 打开原数据目录。
 
-整机迁移或备份时，先退出使用该目录的 dcl、Desktop、服务器和后台 Worker，再复制整个数据目录，包括根目录的 `global.db`、`layout.json`、`README.md`、`skills/`、`mcp-servers.json`，以及 `config/`、`data/`、`state/`、`tasks/`、`cache/`、`diagnostics/`、`resources/`。`state/locks/` 是运行时锁，停止实例后不需要保留，但和其他目录一起复制不会损坏数据。项目文件和外部附件另行备份。
+整机迁移或备份时，先退出使用该目录的 dcl、Desktop、服务器和后台 Worker，再复制整个数据目录，包括根目录的 `global.db`、`layout.json`、`README.md`、`skills/`、`memory/profile/`、`mcp-servers.json`，以及 `config/`、`data/`、`state/`、`tasks/`、`cache/`、`diagnostics/`、`resources/`。`state/locks/` 是运行时锁，停止实例后不需要保留，但和其他目录一起复制不会损坏数据。项目文件和外部附件另行备份。
 
 ## 导出一个会话
 
