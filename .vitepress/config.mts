@@ -97,6 +97,7 @@ export default defineConfig({
           { text: '接入 DeepSeek', link: '/cli/deepseek' },
           { text: '接入 OpenCode Go', link: '/cli/opencode-go' },
           { text: '模型与提供商', link: '/cli/providers' },
+          { text: '模式管理（Mode）', link: '/cli/modes' },
           { text: '数据目录', link: '/cli/data-directory' },
           { text: '设置项参考', link: '/cli/settings' }
         ] },
