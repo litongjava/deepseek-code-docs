@@ -22,6 +22,7 @@ dcl -p "总结 README" < /dev/null           # 一次性任务
 | 使用 DeepSeek 官方接口 | [接入 DeepSeek](./deepseek.md) |
 | 用一个 Key 调用四种协议的模型 | [接入 OpenCode Go](./opencode-go.md) |
 | 同时保存多个提供商、随时切换 | [模型与提供商](./providers.md) |
+| 按场景组合并切换 MCP 与技能（默认 `code`） | [模式管理（Mode）](./modes.md) |
 | 会话和配置存在哪里 | [数据目录](./data-directory.md) |
 | 所有可调的设置项 | [设置项参考](./settings.md) |
 | 输入框、快捷键、运行中的操作 | [交互界面与快捷键](./interface.md) |
@@ -75,6 +76,7 @@ dcl -p "总结 README" < /dev/null           # 一次性任务
 | `dcl sessions live` | 查看本机已登记的 CLI 会话和 Worker，见[本地协调](./local-coordination.md) |
 | `dcl sessions shutdown-worker <ID>` | 停止指定会话的空闲持久 Worker，见[会话 Worker 与进程模型](./session-worker-and-processes.md) |
 | `dcl lsp` | 查看语言服务器状态 |
+| `dcl mode` | 打开模式管理面板（`list` / `use <ID>` / `delete <ID>`） |
 | `dcl --help` | 查看全部参数 |
 
 交互模式里输入 `/` 会列出全部斜杠命令，`/help` 查看说明。
