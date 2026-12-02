@@ -120,8 +120,8 @@ dcl 不把 API Key 写进会话记录，使用时按下面的顺序确定读哪�
 - **`provider` 页面**：顶部输入框支持实时搜索筛选；上方 `connected` 列出已保存的提供商（当前会话提供商带 `•` 标记，显示协议、主机、模型数和凭据状态），下方 `add a connection` 列出常用提供商预设（默认首项为 `OpenCode · OpenAI Responses · opencode.ai`）。
   - `↑` / `↓`：选择条目；
   - `Enter`：在已连接提供商上查看并切换其模型；在 `add a connection` 预设上打开预填表单；
-  - `Ctrl+A`：打开新增连接表单（`name` / `protocol` / `address` / `key`，`Tab` 切字段，`←` / `→` 切换 `OpenAI` / `OpenAI Responses` / `Anthropic` / `Gemini` 协议）；填写凭据后按 `Enter` 自动抓取模型列表；
-  - `Ctrl+E`：编辑选中的已连接提供商；
+  - `Ctrl+A`：打开新增连接表单（`name` / `api` / `protocol` / `address` / `key`，`Tab` 或 `↑`/`↓` 切字段，`←` / `→` 或 `Space` 在 `api` 行切换 `OpenAI` / `OpenAI Responses` / `Anthropic` / `Gemini`，在 `protocol` 行切换对应协议变体，如 `OpenAI Responses` 下的 `openai-responses` / `openai-codex-responses` / `azure-openai-responses`）；填写凭据后按 `Enter` 自动抓取模型列表；
+  - `Ctrl+E`：编辑选中的已连接提供商（保留并可修改其 `api` 与 `protocol`）；
   - `Ctrl+N`：手动添加连接或模型（跳过自动拉取模型列表）；
   - `Ctrl+D`：删除选中的已连接提供商。
 - **抓取模型列表**：拉取后展示每个模型的上下文预算与识图能力（未声明时显示 `capabilities not declared`），直接输入关键字搜索，按 `Space` 多选，按 `Enter` 进入确认页。
