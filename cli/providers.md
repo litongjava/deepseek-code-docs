@@ -335,7 +335,9 @@ post_content_timeout_recovery = true
 
 工具调用 ID、消息 ID、供应商响应 ID 各自用于工具配对、消息存储和响应定位，不能代替会话 ID。一个模型请求可能包含多条历史消息和多个工具结果，因此不使用单一消息 ID 作为请求头。
 
-使用 `/effort xhigh` 可以将强度保存到当前会话；`--effort xhigh` 用于启动时指定。走 Anthropic Messages 兼容接口的非 Claude 模型或别名会发送：
+在交互会话中输入 `/effort xhigh`，当前会话和以后直接运行 `dcl` 新建的会话都会使用 `xhigh`。不带参数的 `/effort` 可以查看当前强度。新建会话时，`dcl --effort low` 只为这次启动指定 `low`，不会改写记住的档位。恢复旧会话会保留该会话自己的设置。输入 `/effort default` 可清除记住的档位，让以后的新会话重新跟随模型默认值。
+
+以 `xhigh` 为例，走 Anthropic Messages 兼容接口的非 Claude 模型或别名会发送：
 
 ```json
 {
