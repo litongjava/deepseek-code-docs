@@ -299,7 +299,7 @@ JSON 写错时，启动会报 `Invalid config` 并指出文件位置；dcl 不�
 
 所有流式模型请求共享进程级 HTTP/1.1 keep-alive 连接池（按重定向策略与单次替换语义分开），同一协议、主机和端口的相邻请求在连接仍空闲时直接复用 TCP/TLS，避免重复握手。连接在池中保持空闲的上限由 `[http].pool_idle_timeout_secs` 控制，默认 **300 秒**（服务端可能更早关闭空闲连接）。
 
-对于内置提供商的 Chat Completions 模型，例如 OpenCode Go 的 `deepseek-v4.1-flash`，dcl 可在收到内容前重连。网络、HTTP 与内容前的重试共用同一尝试额度。默认 `max_retries = 7`，包括首次请求在内最多 8 次。思考内容和工具参数也算内容；收到流中的显式错误或结束标记时，也不会触发内容前重连。
+所有内置流式协议（`openai-completions`、`openai-responses`、`openai-codex-responses`、`anthropic-messages`、`google-generative-ai`、`bedrock-converse-stream`）均支持在收到正文内容前自动重连。网络、HTTP 与内容前的断流重试共用同一尝试额度（默认 `max_retries = 7`，包括首次请求在内最多 8 次）。若在正文开始前收到流内瞬时过载/限流错误（如 `server_is_overloaded`、`service_unavailable_error`、`rate_limit_exceeded`）或携带 `retry-after` / `retry-after-ms` 的错误事件，dcl 会按服务端指定的等待时长（上限 300 秒，可随时取消）自动重试。思考内容、工具参数与有效文本均算内容；正文开始后或收到非瞬时错误、结束标记时，不会触发内容前重连。
 
 在启动目录的 `config/orchestration.toml` 中调整 `[http]`，然后重新启动 dcl（这些参数与代理环境变量都在共享客户端首次构建时读取，运行期修改不会生效）。通过 `-C` 指定目录时，以切换后的工作目录为准。已有文件只需修改其中的 `[http]`；新建文件时可使用以下完整示例，把读取空闲时间设为 120 秒、连接池空闲时长设为 300 秒，并开启内容后超时恢复：
 
