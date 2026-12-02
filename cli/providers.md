@@ -47,12 +47,17 @@ Model exists in several providers; select --provider or provider::model
 ❯ /provider add
 Provider setup; /cancel cancels. Enter an API key directly, or the NAME of an environment variable that holds it.
 Provider ID: llm-proxy
+API:
+  1. openai-responses — OpenAI Responses API
+  2. openai-completions — OpenAI Chat Completions API
+  3. anthropic-messages — Anthropic Messages API
+  4. google-generative-ai — Google Gemini API
+API (1-4) [1]: 1
 Protocol:
-  1. openai — OpenAI Chat Completions-compatible endpoints
-  2. anthropic — Claude and Anthropic-compatible endpoints
-  3. gemini — Google Gemini
-  4. responses — OpenAI Responses-compatible endpoints
-Protocol (1-4) [1]: 1
+  1. openai-responses — Standard OpenAI Responses protocol
+  2. openai-codex-responses — Codex Responses (developer input for prompt cache reuse)
+  3. azure-openai-responses — Azure OpenAI Responses protocol
+Protocol (1-3) [1]: 1
 Base URL: http://127.0.0.1:8318/v1
 API key, or environment variable name (key:<key> forces a literal key): 123456
   The key will be saved in config.json, readable only by you.
@@ -71,7 +76,8 @@ Switch this session to llm-proxy now? [Y/n]:
 | 项目 | 说明 |
 |---|---|
 | Provider ID | 字母、数字、`-`、`_`，例如 `deepseek` |
-| Protocol | 输入 `1`、`2`、`3`、`4` 选择 `openai`、`anthropic`、`gemini` 或 `responses`；直接回车选 `1`。也可以直接输入协议名 |
+| API | 输入 `1`、`2`、`3`、`4` 选择 `openai-responses`、`openai-completions`、`anthropic-messages` 或 `google-generative-ai`；新建默认选 `1`（`openai-responses`），编辑时默认回显当前 API |
+| Protocol | 按所选 API 列出具体协议变体；`openai-responses` 下默认选 `1`（`openai-responses`），选 `2`（`openai-codex-responses`）会将系统提示词放入 `input[0]` 的 `developer` 消息并置空顶层 `instructions`，以便多轮会话稳定复用 Prompt Cache |
 | Base URL | `http://` 或 `https://` 开头，不能包含账号密码、查询参数或片段。DeepSeek 选择 Anthropic 协议时自动补成 `/anthropic`；OpenCode 的网站地址会自动改成对应协议的接口地址 |
 | API Key / 环境变量名 | 可以直接粘贴 Key，也可以填保存 Key 的**环境变量名**。全大写的名字（如 `DEEPSEEK_API_KEY`）按变量名处理，其余输入（如 `123456`、`sk-...`）按 Key 直接保存；有歧义时用 `key:` 或 `env:` 前缀强制指定。DeepSeek 地址默认建议 `DEEPSEEK_API_KEY`，OpenCode 地址默认建议 `OPENCODE_API_KEY`，直接回车即可采用 |
 | Model IDs | 先列出接口返回的模型，按编号选择；可以输入多个编号（如 `1,3`）、`all`，也可以直接输入模型 ID。第一个是默认模型 |
@@ -266,9 +272,15 @@ JSON 写错时，启动会报 `Invalid config` 并指出文件位置；dcl 不�
 
 ## 使用 Responses 接口
 
-在 `/provider add` 或 `/provider edit <ID>` 中选择 `4`（`responses`，也接受 `openai-responses`）。填写服务商提供的 API 根地址，例如 `https://api.openai.com/v1`，再选择模型。请求发送至该根地址下的 `/responses`；模型列表仍通过 `/models` 查询，不提供列表的服务可以手动输入模型 ID。
+在 `/provider add` 或 `/provider edit <ID>` 中，API 默认选中 `1`（`openai-responses`），随后再选择 Protocol：
 
-`openai` 使用 Chat Completions 协议。第三方声明兼容 OpenAI 时，请按其文档选择实际支持的接口。Responses 支持工具调用及流式输出，切换协议后保留会话历史。发送历史时会把过长的工具调用标识映射为稳定的短标识，保持调用与结果配对。
+- `1. openai-responses`（默认）：标准 Responses 协议，系统提示词发送在顶层 `instructions` 字段；
+- `2. openai-codex-responses`：针对 Codex Responses 兼容端点的缓存复用模式，将系统提示词前置为 `input[0]` 的 `role: "developer"` 消息并将顶层 `instructions` 置为 `""`（详见 [Responses 协议中系统提示词位置对 Prompt Cache 的影响与设计说明](../development/responses-instructions-prompt-cache.md)）；
+- `3. azure-openai-responses`：Azure OpenAI Responses 协议。
+
+填写服务商提供的 API 根地址，例如 `https://api.openai.com/v1`，再选择模型。请求发送至该根地址下的 `/responses`；模型列表仍通过 `/models` 查询，不提供列表的服务可以手动输入模型 ID。
+
+`openai-completions` 使用 Chat Completions 协议。第三方声明兼容 OpenAI 时，请按其文档选择实际支持的接口。Responses 支持工具调用及流式输出（含首字节前断连自动重试），切换协议后保留会话历史。发送历史时会把过长的工具调用标识映射为稳定的短标识，保持调用与结果配对。
 
 ### Responses 推理状态与跨轮回放
 

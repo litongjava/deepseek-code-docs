@@ -7,7 +7,7 @@
 点击供应商列表旁的加号，选择以下一种类型：
 
 - **第三方模型供应商**：目录取自本机安装的 DeepSeek Harness，使用 `@earendil-works/pi-ai@0.85.1` 的公开元数据，共 40 个供应商、1354 个模型。选择供应商后带入地址、原生协议和模型参数；不读取 Harness 中保存的私人凭据。
-- **自定义模型 API**：填写 ID、Name、URL、API Key 和 Protocol。协议支持 OpenAI 兼容与 Anthropic。API Key 显示在 URL 下方，默认遮挡。ID 保存后固定，名称和连接参数可继续修改。已保存供应商的顶部 Name 可直接编辑，点击旁边的“保存”即可更新名称。
+- **自定义模型 API**：填写 ID、Name、URL、API Key、API 和 Protocol。API 与 Protocol 新建默认均为 `openai-responses`；`openai-responses` 下可选 `openai-responses`（标准）、`openai-codex-responses`（将系统提示词前置为 `developer` 消息以提升多轮 Prompt Cache 复用）或 `azure-openai-responses`，也可切换为 `openai-completions`、`anthropic-messages` 或 `google-generative-ai`。API Key 显示在 URL 下方，默认遮挡。ID 保存后固定，名称和连接参数可继续修改。已保存供应商的顶部 Name 可直接编辑，点击旁边的“保存”即可更新名称。
 
 自定义地址使用服务根地址或 `/v1` 基础地址，例如 `http://127.0.0.1:8317/v1`。先保存供应商，再点击“获取模型列表”；也可以直接手动添加模型。获取列表后点击“保存”应用变更。
 
