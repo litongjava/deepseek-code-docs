@@ -144,7 +144,7 @@ description: PowerShell 输出中文乱码，或读写含中文的文件出现 U
 - `name` 或 `description` 命中现有凭据启发式（`ContextManager::contains_credentials`，`crates/core/src/memory/mod.rs:663`；把该函数改成 `pub(crate)` 后复用）。
 - 重复 `name`（保留排序后的第一个）。
 
-跳过时只记一条 `tracing::debug!`，包含路径和原因，不输出文件内容。P2 再把无效条目接入 `dcl doctor`。
+无效条目不进入模型索引。在 CLI 中运行 [`/doctor experience` 或 `/experience-doctor`](../cli/doctor.md#不经模型的检查) 可查看扫描时记录的跳过路径和原因，不输出文件正文。
 
 ### 5.6 示例
 
@@ -525,7 +525,7 @@ git diff --check
 ### P2（不在本次实现）
 
 - 全局层：`<data>/experience/` 或用户主目录，跨项目复用。
-- `dcl doctor` 报告无效条目、重复名称、过期条目。
+- 检查经验条目是否过期（现有 `/doctor experience` 报告扫描时发现的无效条目和重复名称，不判断内容是否仍然适用）。
 - Desktop 独立设置页（`/config` 已覆盖 CLI）。
 - 按 mtime/大小缓存扫描结果，减少每轮文件读取。
 - 语义检索（当前只按名称与描述匹配）。

@@ -44,7 +44,18 @@
 
 ## 不经模型的检查
 
-- `/doctor skills` 显示各技能的上下文开销、最近 7 天消耗的 token、使用次数和最近使用时间。也可用 `/skill-doctor` 打开技能统计面板；这些内容不会发送给模型。
+| 要看什么 | 会话内命令 | 结果 |
+| --- | --- | --- |
+| 技能用量 | `/doctor skill` 或 `/skill-doctor` | 直接打开 `/skills` 的 [Stats 页](./skills.md#stats)，显示上下文开销、近 7 天 token、调用次数和最近使用时间。原有的复数命令 `/doctor skills` 仍输出文本，不打开面板。 |
+| 项目经验 | `/doctor experience` 或 `/experience-doctor` | 显示当前工作区的 `.agents/experience/` 条目，包括一级子目录下的条目。报告列出新会话索引的预计开销、每个条目的读取次数和最近读取时间；跳过的文件会显示路径和原因，不显示正文。 |
+
+这两组别名都不调用模型。在终端按 `Esc` 返回；脚本中用 `dcl -p '/doctor skill'` 或 `dcl -p '/doctor experience'` 直接输出文本。
+
+经验报告中的 `reads` 只计算已记录且成功返回结果的 `Read` 调用。条目出现在索引中不算一次读取。`7d tokens` 按近 7 天这些调用的输出大小估算，不是计费用量。关闭 Experience 后，新会话的索引开销为零，历史读取仍可查看。
+
+如果个别历史会话待升级或无法读取，两种报告都会提示跳过了多少个会话，并保留其余会话的统计。此时零次只表示在**可读历史**中没有记录。查看统计不会升级或修复这些会话。
+
+其他本地检查：
 - `/doctor errors` 列出无效的技能、代理、设置和快捷键文件，以及启动失败的 MCP 服务，同样不经过模型；所有配置都有效时只说明没有发现问题。
 - `/doctor` 和 `/doctor status` 的本地快照包含数据目录布局检查：`data layout` 显示 `layout.json` 的版本和状态，`data layout leftovers` 列出仍留在根目录的旧路径，`data layout unknown entries` 列出程序不认识的根条目。这些检查只读，不会触发迁移或删除文件；启动时打印的 `Data layout warning` 与它们对应。迁移步骤见[数据目录](./data-directory.md#布局迁移)。
 

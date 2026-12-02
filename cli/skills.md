@@ -112,11 +112,11 @@ MCP 服务列在 `/tools` 的 Mcp 页。各面板的操作方式如下：
 - **context**：首条用户消息中该技能的清单项所占的估算 token 数；`-` 表示当前列表中没有它，不占上下文，`always` 技能按首轮载入的正文估算。
 - **7d tokens**：最近 7 天本机会话中归到这个技能的 token 数。
 - **uses**：调用次数。
-- **last used**：多久之前使用过；从未使用会写 `never`。
+- **last used**：距上次记录的使用时间。没有使用记录时显示 `never`；如果有会话无法读取，无法确认是否用过的技能显示 `unknown`。
 
 技能列表下方会提示已加载但从未调用的技能数量。插件用量可在 `/plugins` 的 Stats 页查看。用 `↑`/`↓` 逐行滚动，`PageUp`/`PageDown` 翻页，`Home`/`End` 跳到开头或结尾。
 
-`/skill-doctor` 直接打开技能的 Stats 页。没有可用终端时，`/plugins` 和 `/skill-doctor` 分别输出插件和技能的 Stats 文本。
+`/skill-doctor` 和 `/doctor skill` 打开同一个 Stats 页；用 `dcl -p '/doctor skill'` 可直接输出技能统计文本。没有可用终端时，`/plugins` 输出插件的 Stats 文本。要查看项目经验文件的读取情况，而不是技能调用次数，使用 [`/doctor experience`](./doctor.md#不经模型的检查)。
 
 ## 翻译技能
 
