@@ -1,0 +1,86 @@
+# 提示词别名 /alias
+
+把常用的提示词存成一个名字，之后输入 `/名字` 就会发送它。别名只在定义它的项目里生效，不同项目可以各有一个 `/pull`，写各自的路径。
+
+## 新增和管理
+
+在项目目录里启动 `dcl`，输入 `/alias` 打开面板。面板顶部是当前项目的根目录，下面是搜索框和别名列表。
+
+| 按键 | 作用 |
+|---|---|
+| `Ctrl+A` | 新增 |
+| `Enter` | 编辑选中的别名；在表单里是保存 |
+| `Ctrl+D` | 删除选中的别名，需要再按 `Enter` 确认 |
+| `Tab` | 表单里切换到下一项 |
+| `Ctrl+J` | 在提示词里换行 |
+| `Esc` | 返回或关闭 |
+
+表单有三项：
+
+- **name**　名字，可以用字母、数字、中文、`-` 和 `_`，不能与内置命令相同。
+- **description**　补全菜单里显示的说明，留空时取提示词的第一行。
+- **prompt**　发送给模型的内容，可以粘贴多行文本。
+
+## 使用
+
+```text
+/pull
+/pull 只拉取 docs
+/pull && /install
+```
+
+- 别名后面的文字会附在提示词之后。
+- 用 `&&` 连接的几个别名合成一条消息发给模型，要求按顺序执行，某一步失败就停下并说明原因。
+- 以别名开头的一串里有未定义的名字时，dcl 报错，整条都不发送。
+- 其他含 `&&` 的消息照常发送，不会展开。
+
+`dcl -p "/pull && /install"` 的展开方式相同。
+
+## 示例：用 deepseek-browser-use 检查网页
+
+[deepseek-browser-use](https://github.com/litongjava/deepseek-browser-use) 是让模型用 `dsb` 命令操作浏览器的技能。每个项目的网址和检查步骤不同，适合存成别名。
+
+先确认当前项目能使用这个技能：`dcl skills state deepseek-browser-use` 显示 `user` 或 `always`。没有安装时，把仓库里的技能目录放到 `~/.deepseek-code/skills/deepseek-browser-use/`，里面要有 `SKILL.md`。`dsb` 命令和后端的安装方法在技能的 `references/setup.md` 里。
+
+在 `/alias` 面板新增 `check-web`，**prompt** 填写：
+
+```text
+使用 deepseek-browser-use 技能检查本项目的网页，只用 dsb 操作浏览器：
+1. 打开 http://localhost:5173，等待页面主要内容出现。
+2. 依次打开首页和设置页，确认没有空白页和报错。
+3. 有问题时截取对应区域，报告页面地址、现象和截图路径。
+4. 完成后执行 dsb close，保留浏览器窗口。
+不要提交表单，不要修改数据。遇到登录或验证码时停下来告诉我。
+```
+
+把网址和步骤换成自己项目的，然后这样使用：
+
+```text
+/check-web
+/check-web 只检查设置页
+/pull && /check-web
+```
+
+最后一条先拉取代码，成功后再检查网页。
+
+别名只保存提示词，不包含技能。提示词里写明技能名称，模型才知道要用它。账号、密码和令牌不要写进别名，文件是明文保存的；需要登录的网站，在 dsb 打开的浏览器里手动登录。
+
+## 保存位置
+
+每个别名是数据目录里的一个文件：`~/.deepseek-code/alias/<项目目录名>/<名字>.md`。它不在仓库里，本机路径不会随代码提交。
+
+```markdown
+---
+name: pull
+description: Pull the three deepseek-code repositories
+disable-model-invocation: true
+---
+Pull these repositories:
+- D:\code\project\project-harven\deepseek-code-docs
+- D:\code\project\project-harven\deepseek-code-java-sdk
+- D:\code\project\project-harven\deepseek-code
+```
+
+也可以直接编辑或新建这些文件。dcl 以最近的含 `.git` 的目录作为项目，在子目录里启动也能用；没有 `.git` 时，以启动目录为项目。两个项目的目录名相同时，后创建的用 `<项目目录名>-2`，目录里的 `.workspace` 文件记录它属于哪个项目。
+
+项目移动到别的路径后，原来的别名不再显示。把旧目录里 `.workspace` 的内容改成新路径即可恢复。
