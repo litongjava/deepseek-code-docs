@@ -20,11 +20,29 @@
 | 命令 | 作用 |
 |---|---|
 | `/context` | 和 Claude Code 一样画出上下文窗口：10×10 的方格按系统提示、工具定义、消息着色，旁边列出各部分的估算、剩余空间和自动压缩预留；数据来自最近一次请求；第一次请求之前，系统提示和工具定义取自其他会话最近一次请求的测量，消息取自本会话，作为估算 |
-| `/compact` | 把之前的对话压缩成摘要，完整记录仍保留在存档中。完成后显示 `⎿  Compacted in 1m 23s (ctrl+o to see full summary)`、本次耗时和摘要文件路径；按 `Ctrl+O` 打开的详细记录里，`✻ Conversation compacted` 下面就是摘要全文。等待摘要时可以按 `Esc` 取消：提交前取消不会写入边界；提交后再按只会停止后面的钩子等收尾步骤，仍显示已保存摘要的真实耗时与路径。等待期间按 `Ctrl+O` 仍可查看完整记录 |
+| `/compact` | 把之前的对话压缩成摘要，完成后在终端显示摘要全文。等待时可按 `Ctrl+O` 查看完整记录，或按 `Esc` 取消。提交前取消会保留原有历史；提交后取消会停止剩余的钩子等收尾步骤，并显示已保存摘要的耗时与路径 |
 | `/autocompact` | 自动压缩**默认开启**，默认阈值是上下文窗口的 80%（例如 1M 窗口在约 80 万 tokens 时压缩，留出第五个窗口给下一轮回复和摘要）。`/autocompact 90%` 改为窗口的 90%，`/autocompact off` 关闭，`/autocompact default` 恢复默认阈值 |
 | `/usage` 或 `/cost` | 打开设置对话框的 Usage 页：总费用、API 耗时、实际耗时、代码改动行数和 token 数；`/usage local` 输出 JSON |
 
 `/cost` 是 Claude Code 中对应命令的名字，显示的内容与 `/usage` 相同。`/status` 在空闲与运行中均打开可滚动的独立状态页；`/config`、`/cost` 不带参数时打开设置对话框（Status、Config、Usage、Stats 四页，`←`/`→` 切换）。Stats 页和 Claude Code 一样显示一年内每天的使用热力图，以及全部时间、最近 7 天或 30 天（按 `r` 切换）的常用模型、总 token、会话数、最长会话、活跃天数、连续使用天数、最活跃的一天、各类 token 合计和各模型的用量：Config 页列出模型、权限模式、effort、自动压缩、主题、编辑模式（Editor mode）等设置的当前值，输入文字筛选；和 Claude Code 一样，按 `Enter` 或空格把选中的设置原地切换到下一个值，模型、提供商和状态行打开各自的选择界面。输入框上方右侧的 `● medium · /effort` 显示当前使用的 effort。
+
+## 查看压缩结果
+
+交互终端用一行 `Conversation compacted` 分隔压缩前后的记录。下面是一份文字摘要的示例：
+
+```text
+───────────── Conversation compacted ─────────────
+  ⎿  The original transcript remains in /history.
+     24 messages summarized;  context 298.4k → ~15.9k (2.1k summary) · took 31s
+     Summary saved to:
+     /work/data/cache/compactions/example/20261201-140114.md
+
+已完成接口设计，待验证重试逻辑。
+```
+
+`context` 显示压缩前的输入和压缩后保留的上下文。dcl 优先使用提供商报告的用量，其余可估算的部分按实际请求计算。括号里的 `summary` 只估算摘要正文。加密窗口没有文字摘要计数；无法确定前后用量时，详情只列消息数和耗时。
+
+在终端输入 `/history`、恢复会话或按 `Ctrl+O` 都能再次查看这份摘要。旧会话只显示已保存的信息。脚本运行 `dcl -p "/history"` 仍获得 JSON 历史记录。
 
 ## 压缩时保留哪些内容
 
