@@ -21,6 +21,8 @@
 | `spinnerTipsEnabled` | `true` | 运行中是否在状态行下显示提示，见[运行提示](./tips.md) |
 | `promptSuggestionEnabled` | `true` | 一轮结束后是否生成下一句建议，见[建议补全](./suggestions.md) |
 | `summarize_long_command_output` | `true` | 为模型标出长命令输出中省略的字节、整行和相关原文，见[发给模型的工具结果](./context-and-cost.md#发给模型的工具结果) |
+| `colorScheme` | `default` | 工具记录的配色，可选 `e-ink`，见[终端配色与工具显示](#终端配色与工具显示) |
+| `toolDisplay` | `default` | 工具结果的布局，可选 `compact`，见[紧凑工具记录](./tool-calls.md#紧凑工具记录) |
 | `editorMode` | `normal` | 设为 `vim` 时使用 vim 风格编辑，见[vim 模式](./vim-mode.md) |
 | `hooks` | 无 | 工具调用前后执行的 hooks |
 | `sandbox` | 无 | 在沙箱中运行 Bash 和 Python 命令，见[沙箱](./sandbox.md) |
@@ -33,6 +35,36 @@
 | `resourceMonitor` | 默认启用 | 内置宿主机 CPU、内存与磁盘压力监控，见[系统资源监控](#系统资源监控) |
 
 `localCoordination.enabled` 和 `localCoordination.registry` 是 `localCoordination` 对象中的字段。嵌套写法见[启用登记](./local-coordination.md#启用登记)。
+
+## 界面语言与 `/config` 面板
+
+`/config` 的 **Config** 页按 `Name / Value / Description` 三列对齐展示所有配置项，长说明会在 `Description` 列内自动换行。操作提示（`Type to filter · Enter/Space to change · ←/→ to switch tabs · Esc to close`）固定显示在页面底部；配置项超出当前终端高度时，底部提示上方会显示当前范围与上下滚动提示（支持 `↑/↓`、`PageUp/PageDown`、`Home/End`）。
+
+在 **Config** 页中选中 **Language**（或直接输入 `/config language auto|en|zh`）可切换 CLI 界面与重连提示语言：
+
+- `auto`（默认）：跟随操作系统 locale。
+- `en`：英文。
+- `zh`：中文。
+
+设置保存在数据目录的 `config/config.json`（`language` 字段，`auto` 时清除该字段），与桌面端共用，并在当前会话立即生效。
+
+## 终端配色与工具显示
+
+在交互会话中打开 `/config` 的 **Config** 页，输入设置名或完整键（`color-scheme`、`tool-display`）筛选，按 `Enter` 或空格切换值。两项可以独立设置，立即作用于当前记录，并保存在数据目录的 `config/settings.json` 中。下次启动或恢复会话时沿用这些设置。
+
+| 设置 | 默认值 | 另一选项 |
+|---|---|---|
+| **Color scheme** | `default` 使用当前主题的配色 | `e-ink` 将工具标题、待办和命令输出中原本白色或接近白色的文字改用终端前景色，便于在白底墨水屏上阅读；状态圆点和 diff 仍用原有配色。 |
+| **Tool display** | `default` 在工具标题下显示结果预览 | `compact` 将一般工具折叠成可点击的单行标题，收发消息直接显示全文。详见[紧凑工具记录](./tool-calls.md#紧凑工具记录)。 |
+
+也可以直接在会话输入框中设置。例如，在白底终端使用紧凑工具记录：
+
+```text
+/config color-scheme e-ink
+/config tool-display compact
+```
+
+用 `/config color-scheme default` 恢复主题配色，用 `/config tool-display default` 恢复默认结果预览。
 
 ## 助手名称
 
