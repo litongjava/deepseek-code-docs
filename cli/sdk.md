@@ -31,12 +31,13 @@ stdin 关闭后，`dcl` 处理完已排队的消息再退出。如果当前会�
 
 ### 本地斜杠命令
 
-SDK 的纯文本 `user` 消息和 `dcl -p` 支持下列七个内置命令。dcl 在本地解析命令，成功结果的 `num_turns` 为 `0`。压缩本身仍会向会话的提供商发送压缩请求。
+SDK 的纯文本 `user` 消息和 `dcl -p` 支持下列八个内置命令。dcl 在本地解析命令，成功结果的 `num_turns` 为 `0`。压缩本身仍会向会话的提供商发送压缩请求。
 
 | 输入 | 用途 |
 |---|---|
 | `/compact [focus]` | 压缩当前会话，可在命令后写明摘要应保留什么 |
 | `/help` | 查看命令目录 |
+| `/alias` | 列出当前项目的别名及无效文件 |
 | `/status` | 查看会话状态 |
 | `/context` | 查看上下文用量 |
 | `/cost`、`/cost local` | 查看本地费用统计 |
@@ -51,7 +52,7 @@ SDK 的纯文本 `user` 消息和 `dcl -p` 支持下列七个内置命令。dcl 
 
 手动压缩沿用 [CLI 的重试与摘要回退规则](./context-and-cost.md#responses-原生压缩)。成功时只提交一个压缩边界，SDK 收到带 `reason: "manual_compact"` 和 `boundary_id` 的 `context_reset`、完成提示 `compaction_notice`，最后收到一个 `result`。摘要生成失败时保留原历史，最后的 `result` 带有 `is_error: true`、`subtype: "error_during_execution"` 和说明原因的 `error`。
 
-这七个名称优先匹配内置命令。目录中的其他名称若与已安装、可由用户调用的技能同名，会按平常的技能流程执行；否则返回错误，例如 `/debug is not available in SDK mode`。未知的斜杠文本（如 `/foo`）以及含图片的用户帧仍进入普通模型回合。
+这些名称优先匹配内置命令。目录中的其他名称若与已安装、可由用户调用的技能同名，会按平常的技能流程执行；否则返回错误，例如 `/debug is not available in SDK mode`。未知的斜杠文本（如 `/foo`）以及含图片的用户帧仍进入普通模型回合。
 
 `/status`、`/context`、`/cost` 和 `/history` 使用表中形式以外的参数时返回 `Unsupported arguments for a headless inspection command`。用 `/model` 尝试切换模型会收到 `Model changes require the set_model control request or the --model option`。
 
