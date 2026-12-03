@@ -36,6 +36,18 @@
 
 `localCoordination.enabled` 和 `localCoordination.registry` 是 `localCoordination` 对象中的字段。嵌套写法见[启用登记](./local-coordination.md#启用登记)。
 
+## 界面语言与 `/config` 面板
+
+`/config` 的 **Config** 页按 `Name / Value / Description` 三列对齐展示所有配置项，长说明会在 `Description` 列内自动换行。操作提示（`Type to filter · Enter/Space to change · ←/→ to switch tabs · Esc to close`）固定显示在页面底部；配置项超出当前终端高度时，底部提示上方会显示当前范围与上下滚动提示（支持 `↑/↓`、`PageUp/PageDown`、`Home/End`）。
+
+在 **Config** 页中选中 **Language**（或直接输入 `/config language auto|en|zh`）可切换 CLI 界面与重连提示语言：
+
+- `auto`（默认）：跟随操作系统 locale。
+- `en`：英文。
+- `zh`：中文。
+
+设置保存在数据目录的 `config/config.json`（`language` 字段，`auto` 时清除该字段），与桌面端共用，并在当前会话立即生效。
+
 ## 终端配色与工具显示
 
 在交互会话中打开 `/config` 的 **Config** 页，输入设置名或完整键（`color-scheme`、`tool-display`）筛选，按 `Enter` 或空格切换值。两项可以独立设置，立即作用于当前记录，并保存在数据目录的 `config/settings.json` 中。下次启动或恢复会话时沿用这些设置。
