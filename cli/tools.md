@@ -28,11 +28,11 @@ MCP 服务的工具以 `mcp__服务名__工具名` 的名字出现，见[MCP 服
 
 - `Python`：直接运行一段 Python 源码，不经过 shell，见下文。
 - [`ContextSearch`](#contextsearch)：在当前会话已保存的历史中检索原文。
-- `ListDir`、`MultiEdit`：列目录、一次多处编辑。
+- `ApplyPatch`：跨文件文本补丁（支持增/改/删/移动重命名）。`MultiEdit` 已合并入 `Edit`（保留旧名兼容别名与历史回放）；`ListDir` 默认对模型隐藏（已由 `Glob` 覆盖，需兼容时可在工具配置中显式开启）。
 - `DeepSeekCode`、`ClaudeCode`、`Codex`：把子任务交给本机的另一个 dcl、Claude Code 或 Codex，见[外部代理](./external-agents.md)。
 - `computer_use`：鼠标、键盘、滚动、等待与截图，见[桌面操作](./computer-use.md)。
 
-Git 操作（如 `git status`、`git diff`、`git log`、`git add`、`git commit`）通过 `Bash` 执行，没有单独的 Git 工具。`smart_project_scan` 也已移除；查看项目时可用 `ListDir`、`Glob`、`Grep` 和 `Read`。
+Git 操作（如 `git status`、`git diff`、`git log`、`git add`、`git commit`）通过 `Bash` 执行，没有单独的 Git 工具。`smart_project_scan` 也已移除；查看项目时可用 `Glob`、`Grep` 和 `Read`。
 
 ## ContextSearch
 
@@ -48,9 +48,11 @@ Git 操作（如 `git status`、`git diff`、`git log`、`git add`、`git commit
 
 ## 几个需要知道的行为
 
-**Read**：读取文本时带行号返回，默认最多 2000 行，可以用 `offset`、`limit` 读取一部分。图片作为图片交给当前模型，是否支持由服务端判断并返回错误；PDF 用 `pages` 按页读取；`pages` 留空、仅含空白或为 `null` 时视为未指定，读取 Markdown 等文本请省略页码并使用 `offset`、`limit`；`.ipynb` 按单元格显示。
+**Read**：读取文本时带行号返回，默认最多 2000 行，可以用 `offset`、`limit` 读取一部分；除单文件 `file_path` 外，也支持传入 `files` 数组（最多 20 个文本文件，每项可独立指定 `offset`、`limit`、`allow_large`、`raw`，总输出受 256 KiB 上限约束）在一次调用中读取多个文件。图片作为图片交给当前模型（需单文件 `file_path` 读取），是否支持由服务端判断并返回错误；PDF 用 `pages` 按页读取；`pages` 留空、仅含空白或为 `null` 时视为未指定，读取 Markdown 等文本请省略页码并使用 `offset`、`limit`；`.ipynb` 按单元格显示。
 
-**Edit 与 Write**：修改已有文件前必须有读取记录；`Read` 和经过核对的 CodeGraph 源码响应均可建立记录。文件在读取后被改过时会拒绝，见[修改前必须先读取](./tool-calls.md#修改前必须先读取)。
+**Edit、Write 与 ApplyPatch**：修改、删除或移动已有文件（以及覆盖已有目标）前必须有读取记录；`Read`（含多文件读取）和经过核对的 CodeGraph 源码响应均可建立记录。文件在读取后被改过时会拒绝（返回 `File has been modified since read`，需重读后再试），见[修改前必须先读取](./tool-calls.md#修改前必须先读取)。`Edit` 同时支持单处替换（`old_string`/`new_string`）与同文件原子多处替换（`edits` 数组）；`ApplyPatch` 支持跨文件补丁及敏感路径确认审批，并在计划模式下支持直接修改当前会话的计划文档。
+
+**Glob**：支持单模式 `pattern` 或多模式数组 `patterns`（单次遍历同时匹配多个 glob 模式，结果自动去重并按最近修改时间排序，上限 100 条），可配合 `path` 指定目录。
 
 **Grep**：参数和 Claude Code 相同：`pattern`、`path`、`glob`、`type`、`output_mode`（`content`、`files_with_matches`、`count`）、`-i`、`-n`、`-A`/`-B`/`-C`、`multiline`、`head_limit`、`offset`。
 
@@ -176,7 +178,13 @@ dcl tasks import-plan --workspace <项目目录> --session <会话 UUID> --plan 
 - 只开按需：默认不加载；模型用 `ToolLoad` 加载后，从下一次请求开始可以调用。
 - 两个都关：目录中不列出，加载和直接调用都会被拒绝。
 
-默认只有这些核心工具两个开关都打开：`Bash`、`Read`、`Write`、`Edit`、`MultiEdit`、`Grep`、`Glob`、`Skill`、`ToolLoad`、`AskUserQuestion`、`EnterPlanMode`、`ExitPlanMode`、`TaskGet`、`TaskStop`、`TodoRead`、`TodoWrite`、`WebFetch`、`WebSearch`。其他内置工具默认只开“按需加载”，例如 `Python`、`ListDir`、`Monitor`、`LSP`、`Agent`、`Workflow`、`ContextSearch`、定时任务和桌面操作。按默认设置，`TodoRead` 和 `TodoWrite` 从第一次请求起即可直接使用，按需目录中不会再列出它们。之后新增的内置工具同样默认按需加载，不会自动进入核心名单。
+默认只有这些核心工具两个开关都打开：`Bash`、`Read`、`Write`、`Edit`、`Grep`、`Glob`、`Skill`、`ToolLoad`、`AskUserQuestion`、`EnterPlanMode`、`ExitPlanMode`、`TaskGet`、`TaskStop`、`TodoRead`、`TodoWrite`、`WebFetch`、`WebSearch`（`MultiEdit` 已合并进 `Edit`）。对于**新建会话**，dcl 还会按首个模型所属家族自动锁定本次会话的默认编辑工具档位（未在 `customization.json` / `/tools` 显式覆盖时生效）：
+
+- **OpenAI 家族模型**（`gpt*`、`chatgpt*`、`codex*`、`o1`/`o3`/`o4`）：默认常驻 `ApplyPatch`，对模型隐藏 `Edit` 和 `Write`（既不在常驻列表也不在 `ToolLoad` 目录，直接调用会被拒绝）。
+- **其他模型**：默认常驻 `Edit` 和 `Write`，对模型隐藏 `ApplyPatch`。
+- **恢复与分叉会话**：已存在的旧会话及分叉会话沿用其创建时锁定的工具档位，不会因恢复或会话内切换模型而改动工具列表（以保护 Prompt Cache）。
+
+其他内置工具默认只开“按需加载”，例如 `Python`、`ListDir`、`Monitor`、`LSP`、`Agent`、`Workflow`、`ContextSearch`、定时任务和桌面操作。按默认设置，`TodoRead` 和 `TodoWrite` 从第一次请求起即可直接使用，按需目录中不会再列出它们。之后新增的内置工具同样默认按需加载，不会自动进入核心名单。
 
 “启用”不是总开关：关掉它只表示不再默认加载，模型仍然可以按需发现这个工具。核心名单只决定默认值，任何一个工具的开关都可以修改。
 
