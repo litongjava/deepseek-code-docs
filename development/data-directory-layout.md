@@ -78,6 +78,7 @@ dcl 与 Desktop 共用的数据目录（默认 `~/.deepseek-code`）当前是**�
 ├─ AGENTS.md                  # 用户级全局指令，根锚点
 ├─ CLAUDE.md                  # 兼容 Claude Code 的用户级指令，根锚点
 ├─ skills/                    # 个人技能与内置技能，根锚点
+├─ alias/                     # 各项目的提示词别名，根锚点
 │  └─ bundled/
 ├─ mcp-servers.json           # 应用级 MCP 配置，根锚点
 ├─ mcp-servers.lock           # MCP 配置锁，根锚点
@@ -201,7 +202,7 @@ dcl 与 Desktop 共用的数据目录（默认 `~/.deepseek-code`）当前是**�
 
 布局规则：
 
-1. 根目录只允许 `global.db` 及附属文件、`layout.json`、`README.md`、`AGENTS.md`、`CLAUDE.md`、`skills/`、`mcp-servers.json`、`mcp-servers.lock`、7 个分类目录；迁移期间临时允许 `.layout.lock`。
+1. 根目录只允许 `global.db` 及附属文件、`layout.json`、`README.md`、`AGENTS.md`、`CLAUDE.md`、`skills/`、`alias/`、`mcp-servers.json`、`mcp-servers.lock`、7 个分类目录；迁移期间临时允许 `.layout.lock`。
 2. 任何新功能只能落在某个分类的子目录里，禁止新增未登记的根条目；现有根锚点由 `DataLayout` 访问器统一产生。
 3. 新目录必须在布局模块登记，并在 `README.md` 的分类表里增加一行。
 4. 同一层不混用日期和 ID：`<分类>/<功能>/<id>/` 或 `<分类>/<功能>/<yyyy-mm>/`。

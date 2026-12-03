@@ -92,11 +92,11 @@ dcl -p "总结 README" < /dev/null           # 一次性任务
  Tab: cwd/all · Ctrl+A: cwd/all · Ctrl+B: current branch · Space: preview · Ctrl+R: rename · Type to search · Esc: cancel
 ```
 
-用 `/resume`、`--resume` 或 `--continue` 恢复会话后，屏幕先重新显示之前的对话，再出现输入框；当前的权限模式保持不变。在 `/agent`、`/agents`、`/subagents` 或 `dcl agents` 的列表里按 `Enter` 也能恢复选中的会话；空格只预览。退出 dcl 时会打印一行 `Resume this session with: dcl --resume 会话ID`，方便之后回到这个会话。
+用 `/resume`、`--resume` 或 `--continue` 恢复会话后，屏幕先重新显示之前的对话，再出现输入框；当前的权限模式保持不变。在 `/agents`、`/subagents` 或 `dcl agents` 的列表里按 `Enter` 也能恢复选中的会话；空格只预览。退出 dcl 时会打印一行 `Resume this session with: dcl --resume 会话ID`，方便之后回到这个会话。
 
 通过 `/resume`、`dcl --resume ID` 或不带新任务的 `dcl --continue` 恢复会话后，模型会等待你的输入。此时可以滚动历史、查看 `/status`、切换视图；后台完成通知会保留，定时任务、异步 Hook 和提示词建议不会因此发起模型请求。
 
-如果恢复时另一个进程仍在执行这个会话（例如 `dcl --print`，或另一个终端里的前台任务），dcl 进入只读观察，并保持与正常会话一致的富文本界面：已完成工具以带 `#编号`、`⎿` 摘要、diff 预览与点击展开的工具块渲染（兼容 `Alt+M` 紧凑模式），流式 Markdown 代码块与表格完整渲染，且不会重复重放恢复时已显示的记录；进行中的工具实时显示在状态行中并在完成后提交。输入框正上方会**常驻**一条只读占用提示（如 `● Read-only · occupied by another worker (partial features: observe, /status, /tasks, /resume, /clear, /exit; prompts disabled)`），明确说明当前会话被其他 worker 占用、仅可使用部分本地/只读功能，普通消息和启动回合的命令不会被提交。当前会话的后台任务可以用 `/continue` 接回，或用 `/tasks attach 任务ID` 打开完整视图；直接执行的 `--print`/JSON 进程只能观察，交互需要回到它自己的进程。在观察终端执行 `/exit` 或按 `Ctrl+C` 只会安全离开只读视图，**不会**停止或打断对端 worker 正在执行的会话。占用结束、输入恢复后，常驻只读提示自动消失，观察期间排队的内容不会自动提交。
+如果恢复时另一个进程仍在执行这个会话（例如 `dcl --print`，或另一个终端里的前台任务），dcl 进入只读观察，并保持与正常会话一致的富文本界面：已完成工具默认显示 `#编号`、`⎿` 摘要与 diff 预览；在[紧凑工具记录](./tool-calls.md#紧凑工具记录)中，点击单行标题即可展开（兼容 `Alt+M` 紧凑模式），流式 Markdown 代码块与表格完整渲染，且不会重复重放恢复时已显示的记录；进行中的工具实时显示在状态行中并在完成后提交。输入框正上方会**常驻**一条只读占用提示（如 `● Read-only · occupied by another worker (partial features: observe, /status, /tasks, /resume, /clear, /exit; prompts disabled)`），明确说明当前会话被其他 worker 占用、仅可使用部分本地/只读功能，普通消息和启动回合的命令不会被提交。当前会话的后台任务可以用 `/continue` 接回，或用 `/tasks attach 任务ID` 打开完整视图；直接执行的 `--print`/JSON 进程只能观察，交互需要回到它自己的进程。在观察终端执行 `/exit` 或按 `Ctrl+C` 只会安全离开只读视图，**不会**停止或打断对端 worker 正在执行的会话。占用结束、输入恢复后，常驻只读提示自动消失，观察期间排队的内容不会自动提交。
 
 如果恢复的会话所绑定的项目目录或 Git worktree 已经被删除，交互式 `dcl --resume <ID>` 与 `/resume` 同样以**只读查看模式**打开历史记录，而不修改工作区、不触发 Hook 或写入会话数据库：页脚与 `/status` 会标明只读状态及缺失路径，`/resume` 列表默认切到全部项目并用 `[missing]` 标注缺失目录；允许浏览历史和执行 `/status`、`/copy`、`/export`、`/resume`、`/clear`、`/exit` 等只读/本地命令，发送消息、`!`/`#` 快捷输入和修改会话的命令会被拒绝。重新创建原目录或切换到存在有效目录的会话后恢复可写模式。
 

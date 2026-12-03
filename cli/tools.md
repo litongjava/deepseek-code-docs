@@ -28,11 +28,11 @@ MCP 服务的工具以 `mcp__服务名__工具名` 的名字出现，见[MCP 服
 
 - `Python`：直接运行一段 Python 源码，不经过 shell，见下文。
 - [`ContextSearch`](#contextsearch)：在当前会话已保存的历史中检索原文。
-- `ListDir`、`MultiEdit`：列目录、一次多处编辑。
+- `ApplyPatch`：跨文件文本补丁（支持增/改/删/移动重命名）。`MultiEdit` 已合并入 `Edit`（保留旧名兼容别名与历史回放）；`ListDir` 默认对模型隐藏（已由 `Glob` 覆盖，需兼容时可在工具配置中显式开启）。
 - `DeepSeekCode`、`ClaudeCode`、`Codex`：把子任务交给本机的另一个 dcl、Claude Code 或 Codex，见[外部代理](./external-agents.md)。
 - `computer_use`：鼠标、键盘、滚动、等待与截图，见[桌面操作](./computer-use.md)。
 
-Git 操作（如 `git status`、`git diff`、`git log`、`git add`、`git commit`）通过 `Bash` 执行，没有单独的 Git 工具。`smart_project_scan` 也已移除；查看项目时可用 `ListDir`、`Glob`、`Grep` 和 `Read`。
+Git 操作（如 `git status`、`git diff`、`git log`、`git add`、`git commit`）通过 `Bash` 执行，没有单独的 Git 工具。`smart_project_scan` 也已移除；查看项目时可用 `Glob`、`Grep` 和 `Read`。
 
 ## ContextSearch
 
@@ -48,9 +48,11 @@ Git 操作（如 `git status`、`git diff`、`git log`、`git add`、`git commit
 
 ## 几个需要知道的行为
 
-**Read**：读取文本时带行号返回，默认最多 2000 行，可以用 `offset`、`limit` 读取一部分。图片作为图片交给当前模型，是否支持由服务端判断并返回错误；PDF 用 `pages` 按页读取；`pages` 留空、仅含空白或为 `null` 时视为未指定，读取 Markdown 等文本请省略页码并使用 `offset`、`limit`；`.ipynb` 按单元格显示。
+**Read**：读取文本时带行号返回，默认最多 2000 行，可以用 `offset`、`limit` 读取一部分；除单文件 `file_path` 外，也支持传入 `files` 数组（最多 20 个文本文件，每项可独立指定 `offset`、`limit`、`allow_large`、`raw`，总输出受 256 KiB 上限约束）在一次调用中读取多个文件。图片作为图片交给当前模型（需单文件 `file_path` 读取），是否支持由服务端判断并返回错误；PDF 用 `pages` 按页读取；`pages` 留空、仅含空白或为 `null` 时视为未指定，读取 Markdown 等文本请省略页码并使用 `offset`、`limit`；`.ipynb` 按单元格显示。
 
-**Edit 与 Write**：修改已有文件前必须有读取记录；`Read` 和经过核对的 CodeGraph 源码响应均可建立记录。文件在读取后被改过时会拒绝，见[修改前必须先读取](./tool-calls.md#修改前必须先读取)。
+**Edit、Write 与 ApplyPatch**：修改、删除或移动已有文件（以及覆盖已有目标）前必须有读取记录；`Read`（含多文件读取）和经过核对的 CodeGraph 源码响应均可建立记录。文件在读取后被改过时会拒绝（返回 `File has been modified since read`，需重读后再试），见[修改前必须先读取](./tool-calls.md#修改前必须先读取)。`Edit` 同时支持单处替换（`old_string`/`new_string`）与同文件原子多处替换（`edits` 数组）；`ApplyPatch` 支持跨文件补丁及敏感路径确认审批，并在计划模式下支持直接修改当前会话的计划文档。
+
+**Glob**：支持单模式 `pattern` 或多模式数组 `patterns`（单次遍历同时匹配多个 glob 模式，结果自动去重并按最近修改时间排序，上限 100 条），可配合 `path` 指定目录。
 
 **Grep**：参数和 Claude Code 相同：`pattern`、`path`、`glob`、`type`、`output_mode`（`content`、`files_with_matches`、`count`）、`-i`、`-n`、`-A`/`-B`/`-C`、`multiline`、`head_limit`、`offset`。
 
@@ -59,7 +61,7 @@ Git 操作（如 `git status`、`git diff`、`git log`、`git add`、`git commit
 - Windows 自动寻找 Git for Windows 的 Bash，支持 PATH 中非 C 盘的安装位置；跳过 System32 和 WindowsApps 的 WSL Bash 别名。找不到 Bash 时明确报错。
 - `shell` 参数列出本机可用的 Shell，并标明默认项。模型看到的命令语法和路径提示跟随 [shell.toolDefault](./settings.md)。例如 Git Bash 使用 Unix 语法，PowerShell 使用 `$env:NAME`，cmd 使用 `%NAME%`。需要运行非默认解释器（如 PowerShell）脚本时，提示模型直接传 `shell` 参数而非在默认 Shell 里嵌套调用，避免转义问题。原始结果记录实际程序路径，发给模型的文本只在发生回退时显示路径。
 - `timeout` 以**毫秒**计，前台默认 120000（2 分钟），最多 600000（10 分钟）。前台命令到时间仍未结束时不会被终止，而是转为后台受管任务继续运行：模型拿到已有输出和任务编号，引导其继续处理其他工作或直接结束本轮等待完成通知（仅在需要查看中间输出或怀疑卡死时调用非阻塞 `TaskGet`，需要终止时用 `TaskStop`），对话里显示“Still running after 2m; moved to the background”。子代理里的命令到时间仍会被终止。
-- `run_in_background: true` 让命令作为受管任务在后台运行，命令结束时自动以轻量 `<task-notification>`（仅含任务 ID、状态、摘要与 `<output-file>` 路径，不内联日志全文）唤醒模型，按需再用 `Read`、`Grep` 或管道读取日志；工具返回也明确引导模型继续其他工作或直接结束本轮等待唤醒。当会话中仍有运行中的受管后台工作时，前台 `Bash` 会**拒绝纯等待轮询命令**（如独立的 `sleep`、`Start-Sleep`、`timeout` 或 `ping` 延时等待循环）并返回正在运行的任务 ID，引导改用通知等待、`Monitor` 或非阻塞 `TaskGet`（`TaskGet` 读到终态时会认领完成通知，避免重复唤醒）；放在参数、引用文本中的 `sleep`、`run_in_background: true` 及 `detach: true` 不受此限制。需要停止时用 `TaskStop`，在交互界面可用 `/tasks` 查看，见[交互界面](./interface.md)。
+- `run_in_background: true` 让命令作为受管任务在后台运行，命令结束时自动以轻量 `<task-notification>`（仅含任务 ID、状态、摘要与 `<output-file>` 路径，不内联日志全文）唤醒模型，按需再用 `Read`、`Grep` 或管道读取日志；工具返回也明确引导模型继续其他工作或直接结束本轮等待唤醒。当会话中仍有运行中的受管后台工作时，前台 `Bash` 会**拒绝纯等待轮询命令**（如独立的 `sleep`、`Start-Sleep`、`timeout` 或 `ping` 延时等待循环）并返回正在运行的任务 ID，引导改用通知等待、`Monitor` 或非阻塞 `TaskGet`（`TaskGet` 读到终态时会认领完成通知，避免重复唤醒）；放在参数、引用文本中的 `sleep`、`run_in_background: true` 及 `detach: true` 不受此限制。需要停止时用 `TaskStop`，在交互界面可用 `/tasks` 查看完整命令和最新输出，见[后台任务面板](./interface.md#background-tasks)。
 - **调用结束会清理整棵子进程树**，包括命令自己启动的后台子进程和自动拉起的守护进程。需要跨调用、跨进程存活的常驻服务（例如前端开发服务器 `vite`/`pnpm dev`、后端 API 服务、本地浏览器/数据库守护进程）必须用 `detach: true`：立即返回 `pid` 与日志文件路径，不等待输出，也不作为任务跟踪。`run_in_background: true` 仅用于会自行结束并回调通知的有限耗时任务；`detach: true` 不能与 `run_in_background`、`timeout` 同时使用。宿主进程组拒绝脱离时结果里的 `isolated` 为 `false`，提示文字也会相应说明该进程可能随本次调用一起结束。
 - **管道按原命令报告退出码**：bash 和 zsh（包括 Windows 上的 Git Bash）加上 `pipefail`，所以 `失败命令 | head` 不会再显示为成功。输出被 `head` 之类的读取方提前截断时，bash 退出码为 141，原始结果里 `pipeline_sigpipe` 和 `success` 均为 `true`。模型会看到退出码和下游提前关闭管道的说明。其他输出规则见[发给模型的工具结果](./context-and-cost.md#发给模型的工具结果)。
 - **工作目录在调用之间保留（批内快照隔离）**：上一次 `cd` 进入的目录，下一次调用仍然在那里。bash、sh、zsh、PowerShell（pwsh 和 Windows PowerShell）、Windows 上的 Git Bash 和 `cmd` 都支持；shell 变量不保留。同一轮模型输出多个前台 `Bash` 调用时，会在批前冻结 `batch_start_cwd`，批内每条命令均以同一批前目录启动，不读取同批前序调用刚写入的目录变更，仅在整批结束后提交最终有效目录变更，避免同批多条 `cd <子目录>` 互相踩踏报错。
@@ -176,7 +178,13 @@ dcl tasks import-plan --workspace <项目目录> --session <会话 UUID> --plan 
 - 只开按需：默认不加载；模型用 `ToolLoad` 加载后，从下一次请求开始可以调用。
 - 两个都关：目录中不列出，加载和直接调用都会被拒绝。
 
-默认只有这些核心工具两个开关都打开：`Bash`、`Read`、`Write`、`Edit`、`MultiEdit`、`Grep`、`Glob`、`Skill`、`ToolLoad`、`AskUserQuestion`、`EnterPlanMode`、`ExitPlanMode`、`TaskGet`、`TaskStop`、`TodoRead`、`TodoWrite`、`WebFetch`、`WebSearch`。其他内置工具默认只开“按需加载”，例如 `Python`、`ListDir`、`Monitor`、`LSP`、`Agent`、`Workflow`、`ContextSearch`、定时任务和桌面操作。按默认设置，`TodoRead` 和 `TodoWrite` 从第一次请求起即可直接使用，按需目录中不会再列出它们。之后新增的内置工具同样默认按需加载，不会自动进入核心名单。
+默认只有这些核心工具两个开关都打开：`Bash`、`Read`、`Write`、`Edit`、`Grep`、`Glob`、`Skill`、`ToolLoad`、`AskUserQuestion`、`EnterPlanMode`、`ExitPlanMode`、`TaskGet`、`TaskStop`、`TodoRead`、`TodoWrite`、`WebFetch`、`WebSearch`（`MultiEdit` 已合并进 `Edit`）。对于**新建会话**，dcl 还会按首个模型所属家族自动锁定本次会话的默认编辑工具档位（未在 `customization.json` / `/tools` 显式覆盖时生效）：
+
+- **OpenAI 家族模型**（`gpt*`、`chatgpt*`、`codex*`、`o1`/`o3`/`o4`）：默认常驻 `ApplyPatch`，对模型隐藏 `Edit` 和 `Write`（既不在常驻列表也不在 `ToolLoad` 目录，直接调用会被拒绝）。
+- **其他模型**：默认常驻 `Edit` 和 `Write`，对模型隐藏 `ApplyPatch`。
+- **恢复与分叉会话**：已存在的旧会话及分叉会话沿用其创建时锁定的工具档位，不会因恢复或会话内切换模型而改动工具列表（以保护 Prompt Cache）。
+
+其他内置工具默认只开“按需加载”，例如 `Python`、`ListDir`、`Monitor`、`LSP`、`Agent`、`Workflow`、`ContextSearch`、定时任务和桌面操作。按默认设置，`TodoRead` 和 `TodoWrite` 从第一次请求起即可直接使用，按需目录中不会再列出它们。之后新增的内置工具同样默认按需加载，不会自动进入核心名单。
 
 “启用”不是总开关：关掉它只表示不再默认加载，模型仍然可以按需发现这个工具。核心名单只决定默认值，任何一个工具的开关都可以修改。
 
