@@ -130,6 +130,8 @@ esc to interrupt                deepseek-flash · ● high · ~/code/app
 
 **`/agents` 与 `dcl agents`** 打开同一个 Agent 任务中心，按项目列出当前数据目录里的会话，包括不再运行的历史会话。`Tasks` 是任务名称；`Type` 位于 `Status` 左侧，`main` 表示主会话，`sub` 表示子代理；`Updated` 显示上次更新距今多久。用 `↑`、`↓` 选择任务，右侧 `Task details` 显示所选任务的模型、推理强度、项目和提示词。`Tab` / `Shift+Tab` 在 `All`（全部）、`Needs you`（需要你处理）、`Working`（工作中）、`Ready`（就绪）、`Inactive`（不活跃）之间切换；`g` 切换分组，`Esc` 退出。从 shell 运行 `dcl agents` 并重定向输出时，得到文本列表，不需要操作面板。
 
+项目默认展开。点击工程名，或用 `↑` / `↓` 选中工程名再按 `Enter`，可以单独收起 `▾` 或展开 `▸` 该工程。在任务行按 `←` 可直接收起所属工程，在工程名上按 `→` 展开。折叠不影响顶部的任务计数；在同一次打开的面板内切换筛选或分组后，折叠状态会保留。`/subagents` 的工程名操作相同。
+
 `/agent` 是 `/agents` 的别名。选中主会话或子代理后，按 **Enter** 就在当前终端进入它的会话，与 `/resume <会话 ID>` 相同。历史会重新显示；下一条消息发给选中的代理，不会发给原会话，也不会重新执行旧任务。如果另一进程正在执行目标会话，只能观察，不能抢占或发送消息。只想看记录而不切换会话时，按 **空格** 预览，按 `Esc` 回到列表。
 
 要查看可委派的代理**类型定义**而不是会话，使用 `/agents definitions` 或 `dcl agents list`；`/agents model` 和 `dcl agents model` 用于查看或设置各代理类型的默认模型，见[内置工具](./tools.md)。
