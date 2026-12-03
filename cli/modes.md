@@ -75,4 +75,5 @@ Mode 用于按工作场景组合不同的 **MCP 服务** 与 **Skill（技能）
 
 - 当前激活的 mode ID 默认显示在底部状态栏的**第一位**（位于权限模式之前），切换 mode 后实时更新。
 - 输入 `/statusline` 打开状态栏配置面板，首项即为 `mode`，可按 `Space` 随时开启或关闭状态栏中的 mode 显示（也支持 `←`/`→` 调整顺序）。
+- 有后台 shell 或 Monitor 在运行时，状态栏末尾显示数量和 `↓ to manage`，例如 `1 shell, 2 monitors · ↓ to manage`。能放下时，模式和提示显示在同一行；需要换行时，提示位于第二行末尾。极窄的终端可能裁掉部分提示。打开和操作面板的方法见[后台任务面板](./interface.md#background-tasks)。
 - `/status` 输出中同样包含当前 `Mode` 行。
