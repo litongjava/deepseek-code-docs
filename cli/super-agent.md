@@ -410,9 +410,17 @@ Reviewer 独立检查实现是否满足验收标准，而不是只判断 Coder �
 - `verification`：独立运行或检查了哪些测试。
 - `limitations`：哪些内容没能验证，原因是什么。
 
+默认启用独立测试成员（`settings.json` 中的 `superAgent.agents.tester.enabled` 为 `true`）。Coder 提交实现后，Tester 从任务规范制定测试计划，在独立检出目录中提交测试，再对固定版本执行计划。测试失败时，原 Coder 收到缺陷、复现命令和日志引用；修复后重新测试、审核。交付前，Tester 和 Reviewer 还要针对最终提交分别签核，即使只有提交标识变化而文件内容相同。
+
+将此设置改为 `false` 后，尚未绑定 Tester 的任务沿用 Coder 和 Reviewer 流程。已经绑定 Tester 的任务仍需完成独立验证。缺少可运行的测试命令或达到修复上限时，请查看任务的阻塞原因和测试报告，补充检查或调整任务规范后再继续。
+
 审核材料中有 Tester 报告时，每项通过的检查都附有 Tester 填写的测试数量、证明测试已运行的一行原文和完整日志路径。宿主核对固定版本、命令退出码和引文。用日志文件名调用 `ArtifactRead`。日志较长时，将返回的 `next_cursor` 作为 `cursor` 继续读取。Reviewer 需对照日志检查引文，确认测试确实覆盖本次改动，未覆盖时拒绝通过。
 
 已绑定 Tester 的任务只有在当前交付版本同时取得 Reviewer 的最终批准和 Tester 的最终 PASS 后才能完成。规范、轮次、候选版本发生变化或 Coder 开始新的写入时，需要重新审核和测试。成员作业尚未结束、日志引文不符或交付目标与签核版本不符时，任务保持未完成，拒绝原因会指出需要补齐的证据。
+
+Tester 进程中断后，Watcher 会确认原进程已退出，核对已提交的测试和已保存的运行回执，在原会话、原工作目录中继续。遇到结果不明的工具调用，或恢复次数用尽时，任务会阻塞并提示原因。Ctrl+C 停止当前自动启动，直到下一次显式操作。
+
+单 Git 仓库任务完成后，宿主核对交付版本、成员作业和存档，再清理 Tester 的专用检出目录与临时引用。测试计划、报告、日志和 Tester 会话仍可查阅。目录含有未提交的文件，或无法核实日志或作业状态时，清理保持待处理。多仓库和非 Git 目标仍保留工作目录。
 
 Tester 命令中的 Bash 管道启用 `pipefail`。只有 sh 的主机需将管道拆成单独的检查。PowerShell 保留原生程序的退出码。在 7.4 之前的版本，一个管道中只使用一个原生程序，可接 `Tee-Object` 等 cmdlet 保存输出。
 
@@ -551,11 +559,9 @@ Router Permission Policy
         └── 所有 Subagent
 ```
 
-Router 处于 `bypass` 时，Coder、Reviewer 和 Subagent 都继承 `bypass`。这与 dcl 现有行为一致：父会话切换权限模式后，运行中的子代理在后续工具检查时跟随新模式；切到 bypass 时，等待中的普通工具审批会自动继续。
+Router 处于 `bypass` 时，Coder、Reviewer、Tester 和 Subagent 都继承 `bypass`。Router 切换模式后，运行中的成员在下一次工具调用时使用新模式。
 
-Router 的启动参数（如 `--disallowed-tools`）、会话规则和 SDK 在会话中新增的 deny 都约束成员后续的工具调用，包括 ToolScript 内的调用。以 Agent 身份启动后再用 `/role router` 切换角色，或重新连接正在运行的 Router，原有的启动限制仍然有效。
-
-权限策略使用共享引用和版本号，而不是只在创建会话时复制一次。Router 修改策略后，后续工具调用按最新策略校验；已经开始的工具调用单独跟踪。
+Coder、Reviewer 和 Tester 的原生工具和 ToolScript 调用都受 Router 的启动参数（如 `--disallowed-tools`）、项目设置、已保存的会话规则和 SDK 更新约束。成员自身的启动限制也生效，拒绝优先于询问，询问优先于允许。重新连接 Router 会保留这些规则。成员等待审批期间策略有变，旧审批失效；读不到 Router 策略时，工具调用会被拒绝。
 
 `bypass` 跳过其覆盖范围内的执行审批，显式 deny 规则、工具禁用、Hook 的明确拒绝和沙箱仍然有效，也不会获得操作系统原本没有授予的权限，见[权限模式与工具审批](./permissions.md)。
 
