@@ -545,9 +545,9 @@ Router Permission Policy
         └── 所有 Subagent
 ```
 
-Router 处于 `bypass` 时，Coder、Reviewer 和 Subagent 都继承 `bypass`。这与 dcl 现有行为一致：父会话切换权限模式后，运行中的子代理在后续工具检查时跟随新模式；切到 bypass 时，等待中的普通工具审批会自动继续。
+Router 处于 `bypass` 时，Coder、Reviewer 和 Subagent 都继承 `bypass`。Router 切换模式后，运行中的成员在下一次工具调用时使用新模式。
 
-权限策略使用共享引用和版本号，而不是只在创建会话时复制一次。Router 修改策略后，后续工具调用按最新策略校验；已经开始的工具调用单独跟踪。
+Coder 和 Reviewer 的原生工具和 ToolScript 调用都受 Router 的启动参数（如 `--disallowed-tools`）、项目设置、已保存的会话规则和 SDK 更新约束。成员自身的启动限制也生效，拒绝优先于询问，询问优先于允许。重新连接 Router 会保留这些规则。成员等待审批期间策略有变，旧审批失效；读不到 Router 策略时，工具调用会被拒绝。
 
 `bypass` 跳过其覆盖范围内的执行审批，显式 deny 规则、工具禁用、Hook 的明确拒绝和沙箱仍然有效，也不会获得操作系统原本没有授予的权限，见[权限模式与工具审批](./permissions.md)。
 
