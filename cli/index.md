@@ -72,7 +72,7 @@ dcl -p "总结 README" < /dev/null           # 一次性任务
 | `dcl --continue` | 继续当前目录最近的会话（跳过没有消息的空会话） |
 | `dcl --resume <ID>` | 恢复指定会话 |
 | `dcl sessions list` | 列出保存的会话 |
-| `dcl sessions send <ID> "<消息>"` | 向已保存会话的输入队列投递用户消息，项目别名按目标会话的工作目录展开（默认 `--mode steer` 在当前工具步后引导运行中的回合，或唤醒空闲交互宿主；`--mode next-turn` 等当前回合结束后再执行） |
+| `dcl sessions send <ID> "<消息>"` | 向已保存会话的输入队列投递用户消息（默认 `--mode steer` 在当前工具步后引导运行中的回合，或唤醒空闲交互宿主；`--mode next-turn` 等当前回合结束后再执行） |
 | `dcl sessions live` | 查看本机已登记的 CLI 会话和 Worker，见[本地协调](./local-coordination.md) |
 | `dcl sessions shutdown-worker <ID>` | 停止指定会话的空闲持久 Worker，见[会话 Worker 与进程模型](./session-worker-and-processes.md) |
 | `dcl lsp` | 查看语言服务器状态 |
