@@ -6,19 +6,20 @@ Super Agent 让 DeepSeek Code 从“一个会话做一件事”扩展为“一�
 
 ## 1. 核心架构
 
-Super Agent 采用 **Router 统一调度、Coder–Reviewer Pair 执行任务、Watcher 监督恢复** 的架构。
+Super Agent 采用 **Router 统一调度、Coder、Tester、Reviewer 分工执行任务、Watcher 监督恢复** 的架构。
 
-每个任务对应一个 Coder–Reviewer Pair，简称 **CRP**。Coder 和 Reviewer 使用各自独立的会话：它们共享同一份任务契约，又保持各自的上下文，审核结论因此不受编码过程中的思路影响。
+每个任务由 Router 调度一组独立会话。Coder 负责实现，Tester 负责测试，Reviewer 负责审核。三个成员共享任务规范，各自保留独立的上下文。Router 的工具沿用 **CRP** 名称。
 
 各组件的职责：
 
 - **Router**：默认使用当前会话的模型，可配置。负责接收和拆分任务、定位工程和仓库、创建任务与分支、调度 CRP、处理用户交互、管理状态和清理资源。
-- **Coder**：默认模型 `deepseek-flash`，可配置。负责规划、编码、测试、提交、修复、合并分支、解决冲突以及合并后的测试。
-- **Reviewer**：默认模型 `gpt-6-astra`，可配置。负责独立验收任务、检查代码、分析 Coder 会话的执行过程，并提出 Harness 改进建议。
+- **Coder**：默认沿用 Router 的模型，可单独配置。负责规划、编码、测试、提交、修复、合并分支、解决冲突以及合并后的测试。
+- **Tester**：默认启用，默认沿用 Router 的模型。根据验收标准制定测试计划，在隔离目录添加测试并验证固定版本。
+- **Reviewer**：默认沿用 Router 的模型，可单独配置。负责独立验收任务、检查代码、分析 Coder 会话的执行过程，并提出 Harness 改进建议。
 - **Watcher**：确定性程序，不需要模型。负责检查运行状态、识别中断、恢复会话、上报无法恢复的异常。
 - **Subagent**：继承所属 Agent 的模型与权限，执行 Coder 或 Reviewer 委派的子工作。
 
-模型名称只是配置值，由提供商适配层解析和校验，业务逻辑里不写死。Coder、Reviewer 和 Subagent 使用的模型与 `Agent` 工具的 `model` 参数一致：留空时沿用默认模型，指定时须是当前提供商里已配置的模型，见[模型与提供商](./providers.md)。
+模型名称只是配置值，由提供商适配层解析和校验，业务逻辑里不写死。Coder、Tester、Reviewer 和 Subagent 使用的模型与 `Agent` 工具的 `model` 参数一致：留空时沿用默认模型，指定时须是当前提供商里已配置的模型，见[模型与提供商](./providers.md)。
 
 ```text
 Super Agent
@@ -33,11 +34,13 @@ Super Agent
 ├── Task 001 → CRP 001
 │   ├── Coder Session
 │   │   └── Subagent Sessions
+│   ├── Tester Session
 │   └── Reviewer Session
 │       └── Subagent Sessions
 │
 ├── Task 002 → CRP 002
 │   ├── Coder Session
+│   ├── Tester Session
 │   └── Reviewer Session
 │
 ├── Watcher
@@ -55,7 +58,7 @@ Super Agent
 
 Super Agent 复用 dcl 已有的基础设施，而不是另起一套：
 
-- **独立会话**：Coder、Reviewer 是 Router 会话树中的子会话，与 `Agent` 工具启动的子代理相同，可以在父会话用 `/subagents` 查看直属子代理及其消息，见[交互界面](./interface.md#切换子代理消息视图)。
+- **独立会话**：Coder、Tester、Reviewer 是 Router 会话树中的子会话，与 `Agent` 工具启动的子代理相同，可以在父会话用 `/subagents` 查看直属子代理及其消息，见[交互界面](./interface.md#切换子代理消息视图)。
 - **工作树隔离**：每个任务的 Git 工作目录与 `Agent` 工具的 `isolation: "worktree"` 采用同样的机制，工作树绑定到子会话，父会话目录保持原样，见[内置工具](./tools.md)。
 - **计划审批**：Coder 的 Plan Mode 就是[计划模式](./plan-mode.md)。子代理调用 `ExitPlanMode` 时返回计划和审阅结果，由主代理统一请求实施审批，这正是 Router 汇总审批的基础。
 - **权限继承**：父会话切换权限模式时，运行中的子代理在后续工具检查时跟随新模式，见[权限模式与工具审批](./permissions.md)。
@@ -80,7 +83,7 @@ Router 不把所有会话历史放进自己的上下文，只保存任务摘要�
 
 ### 3.1 Task Specification
 
-Task Specification 是 Coder 和 Reviewer 共同遵守的任务契约：
+Task Specification 是 Coder、Tester 和 Reviewer 共同遵守的任务契约：
 
 ```yaml
 title: "修复登录失败提示并更新文档"
@@ -263,7 +266,7 @@ Router 创建 Task ID 和 CRP 记录
   无 Git：创建快照和目录写入锁
               │
               ▼
-创建独立的 Coder / Reviewer 会话
+创建独立的 Coder 会话
               │
               ▼
 Coder 进入计划模式
@@ -273,6 +276,9 @@ Plan 经 Router 按策略确认
               │
               ▼
 Coder 实现 → 测试 → 提交执行结果
+              │
+              ▼
+Tester（启用时）：按规范编写并运行测试；发现缺陷则交回原 Coder 修复
               │
               ▼
 Reviewer
@@ -297,7 +303,7 @@ Coder 原会话     │         │
                  │         │
                  └────┬────┘
                       ▼
-              Reviewer 交付复核
+              Tester 验证交付版本，Reviewer 交付复核
                       │
                       ▼
               Router 核验完成条件
@@ -418,7 +424,7 @@ Reviewer 独立检查实现是否满足验收标准，而不是只判断 Coder �
 
 已绑定 Tester 的任务只有在当前交付版本同时取得 Reviewer 的最终批准和 Tester 的最终 PASS 后才能完成。规范、轮次、候选版本发生变化或 Coder 开始新的写入时，需要重新审核和测试。成员作业尚未结束、日志引文不符或交付目标与签核版本不符时，任务保持未完成，拒绝原因会指出需要补齐的证据。
 
-Tester 进程中断后，Watcher 会确认原进程已退出，核对已提交的测试和已保存的运行回执，在原会话、原工作目录中继续。遇到结果不明的工具调用，或恢复次数用尽时，任务会阻塞并提示原因。Ctrl+C 停止当前自动启动，直到下一次显式操作。
+Tester 进程中断后，Watcher 会确认原进程已退出，核对已提交的测试和已保存的运行回执，在原会话、原工作目录中继续。遇到结果不明的工具调用，或恢复次数用尽时，任务会阻塞并提示原因。Ctrl+C 停止当前自动启动，直到下一次显式操作。 如果 Coder 的计划已经获批，但提交计划的回合尚未结束，Router 会等待，再在原会话中启动实施。
 
 单 Git 仓库任务完成后，宿主核对交付版本、成员作业和存档，再清理 Tester 的专用检出目录与临时引用。测试计划、报告、日志和 Tester 会话仍可查阅。目录含有未提交的文件，或无法核实日志或作业状态时，清理保持待处理。多仓库和非 Git 目标仍保留工作目录。
 
@@ -596,7 +602,7 @@ status
 
 多个任务同时等待确认时，Router 能准确显示“哪个任务、哪个 Agent、要确认什么”，用户批准后也不会恢复错误的会话。
 
-在 `/crp` 页面向 Coder 或 Reviewer 发消息，同样经过 Router 记录和路由。消息默认进入该会话的队列，在下一个安全的模型调用之间送达，不会因为切换界面而绕过调度和审批。
+在 Router 会话中，可以请 Router 用 `CrpSend` 给已经绑定的 Coder、Reviewer 或 Tester 发消息。消息默认进入该会话的队列，在下一个安全的模型调用之间送达，不会因为切换界面而绕过调度和审批。
 
 ## 10. Watcher：中断检测与恢复
 
@@ -640,93 +646,45 @@ resume_session(
 
 ### 11.1 角色选择
 
-界面在权限模式选择器旁边增加一个**角色**下拉框，提供两个选项：
+在 dcl 中，用 `/role` 查看角色，`/role router` 切换为 Router，也可以用 `dcl --role router` 启动。可选角色为 Agent 和 Router。Coder、Tester 和 Reviewer 由宿主绑定到任务。
 
-- **Agent**：默认值。当前会话作为普通 Agent 直接执行任务，行为与现在相同。
-- **Router**：当前会话作为 Super Agent 的 Router，负责拆分任务、调度 CRP 和汇总审批，自身不编写业务代码。
+### 11.2 查看任务和测试证据
 
-在 Desktop 中，角色下拉框与 Code 模式输入框下方的权限菜单并排显示；在 dcl 中，底部状态栏在权限模式旁边显示当前角色。角色与权限模式相互独立：切换角色不改变权限等级，切换权限也不改变角色。
+在 Router 会话输入 `/status` 查看任务状态，输入 `/tasks` 打开任务列表。用方向键选择任务，按 Enter 查看详情。完成的任务在 `Earlier in this session` 下。也可输入 `/tasks show task-001`，将编号换为实际任务 ID。成员作业详情中的 `t` 打开执行记录。任务状态变化会显示在 Router 终端中。
 
-切换为 Router 时，后续新任务交给 CRP 执行；已经在运行的普通任务继续按原方式完成。切回 Agent 时，已创建的 CRP 继续运行，仍可通过 `/crp` 查看和管理。
+Tester 的阶段包括编写计划和测试（`AUTHOR`）、验证提交（`SUBMISSION`）和验证交付（`FINAL_DELIVERY`）。详情显示规范版本、轮次、当前或上次结果、各仓库提交、每项检查的数量、日志引文和路径。任务受阻时，先读 `Waiting` 所列原因；验证尚未完成时，`Pinned candidate` 列出本次验证固定的提交或快照。标为 `Previous result` 的报告只供回查。
 
-### 11.2 `/router`
+Router 也可使用 `CrpShow` 读取相同证据。以下是一次通过检查的字段节选，路径和提交随任务变化：
 
-进入或返回 Router 主会话，用于提交任务、处理审批、查看汇总和调整全局策略：
-
-```text
-Super Agent / Router
-─────────────────────────────────────────────────
-Model: default
-Permissions: bypass
-Running: 2    Waiting: 1    Completed: 8
-
-Approvals:
-  task-003 / Coder / Plan confirmation
-
-> 输入任务或回复审批请求
+```json
+{
+  "stage": "FINAL_DELIVERY",
+  "verdict": "PASS",
+  "spec_version": 1,
+  "round": 1,
+  "tested_versions": [{"repository_id":"repo","tested_commit_sha":"6fc9f57acf55249e8cba1e872a2e840d4a98ae9e"}],
+  "acceptance_results": [{
+    "criterion":"AC-001",
+    "tests":[{
+      "test_id":"content","result":"PASS","count":1,
+      "quote":"1 content check passed",
+      "log_path":"/tmp/.tmp8X734o/data/tasks/super-agent/task-001/artifacts/test-226bf11d-70ea-4ee1-8383-6bbe6a9af695.log"
+    }]
+  }]
+}
 ```
 
-`/router` 只切换交互上下文，不改变权限等级。
+### 11.3 成员设置
 
-### 11.3 `/crp`
+`/config` 中可编辑 Coder、Reviewer 和 Tester 的模型，以及 Tester 开关。命令行示例：
 
-**`/crp` 是所有 Super Agent 任务的统一入口**，列出排队、运行、审核、阻塞、失败、取消和完成的任务，不只显示活跃的会话：
-
-```text
-Coder–Reviewer Pairs
-─────────────────────────────────────────────────
-
-> 修复登录提示                         task-001
-    Coder      TESTING
-    Reviewer   IDLE
-
-  更新接口文档                         task-002
-    Coder      WAITING_REVIEW
-    Reviewer   REVIEWING
-
-  优化工具错误信息                     task-003
-    Coder      NOT_STARTED
-    Reviewer   NOT_STARTED
-
-  修复配置读取                         task-004
-    Coder      DONE
-    Reviewer   DONE
-
-─────────────────────────────────────────────────
-↑↓ 选择    Enter 打开    Esc 返回
+```sh
+dcl config set superAgent.agents.tester.enabled true
+dcl config set superAgent.agents.tester.model inherit
+dcl config show
 ```
 
-进入任务后：
-
-```text
-task-001 / 修复登录提示
-─────────────────────────────────────────────────
-[ Coder ]  [ Reviewer ]  [ Reports ]  [ Changes ]
-
-Session: session-coder-001
-State: TESTING
-
-消息、工具调用与执行结果
-...
-
-─────────────────────────────────────────────────
-发送给: Coder
-> 输入消息
-```
-
-`Tab` 在 Coder、Reviewer 和报告视图之间切换；`Enter` 打开选中项；`Esc` 返回上一层。这里查看消息不会消费收件箱，也不会启动或恢复代理。要进入子代理会话继续聊天，使用 `/subagents` 并按 `Enter`。
-
-### 11.4 命令
-
-- `/router`：返回 Router 会话。
-- `/crp`：查看所有任务及其 Coder–Reviewer Pair。
-- `/continue`：恢复当前明确选中的任务或会话。
-- `/pause`：暂停选中任务的调度，在安全边界停止执行。
-- `/cancel`：取消选中的任务，保留记录和未交付的成果。
-
-Super Agent 任务统一通过 `/crp` 查看和管理。`/tasks` 继续用于查看后台命令和后台 Agent，两者互不混用。`/cancel` 只在 `/crp` 中选中任务时作用于该任务；正在编写多行输入时，它仍然用于丢弃未完成的输入。
-
-暂停和取消不会自动撤销已经产生的文件修改或外部副作用，Router 会显示尚未结束的工具调用和残留的资源。
+将 `inherit` 换成 Router 当前提供商下已启用的模型 ID 即可指定模型。指定模型不可用时会回退到 Router 模型并记录原因。Coder 和 Reviewer 的模型键分别为 `superAgent.agents.coder.model` 和 `superAgent.agents.reviewer.model`。开关对尚未绑定 Tester 的任务生效；已经绑定的任务仍需验证。
 
 ## 12. 状态、持久化与完成条件
 
@@ -794,7 +752,7 @@ TASK_COMPLETED
 2. **实现通过**：Reviewer 的最终任务验收通过。
 3. **版本一致**：最终交付内容与审核版本一致。
 4. **集成完成**：所有 Git 目标都由 Coder 完成合并。
-5. **验证完成**：必要的测试和合并后验证通过。
+5. **验证完成**：已绑定 Tester 的任务需要交付版本的最终 PASS、宿主回执和匹配的日志引文，且 Reviewer 已批准同一版本。
 6. **非 Git 目标完成**：文件差异、快照和验证结果已经登记。
 7. **没有阻塞**：没有未处理的交付阻塞问题或审批。
 8. **证据已保存**：会话、执行轨迹、审核报告和 Harness 报告已经持久化。
@@ -803,7 +761,7 @@ TASK_COMPLETED
 
 ## 13. 参考配置
 
-以下数值是初始配置示例，不是固定限制：
+下列 YAML 用于说明架构参数。实际成员配置使用 `settings.json` 的 `superAgent.agents` 或第 11.3 节的命令。
 
 ```yaml
 router:
@@ -811,9 +769,12 @@ router:
 
 agents:
   coder:
-    model: deepseek-flash
+    model: null
+  tester:
+    enabled: true
+    model: null
   reviewer:
-    model: gpt-6-astra
+    model: null
 
 permissions:
   inherit_from_router: true
@@ -873,9 +834,10 @@ storage:
 
 - **Router** 负责调度和交互。
 - **Coder** 负责实现、修复、合并和测试。
+- **Tester** 负责验证固定版本并提交带日志引文的测试报告。
 - **Reviewer** 负责任务验收和执行过程分析。
 - **Watcher** 负责中断检测与恢复。
-- **`/crp`** 是查看和管理所有任务的入口，**角色下拉框**决定当前会话以 Agent 还是 Router 身份工作。
+- 在 Router 会话用 **`/tasks`** 查看任务和成员证据，用 **`/role`** 查看或切换角色。
 
 ## 相关文档
 
