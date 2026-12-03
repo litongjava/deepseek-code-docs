@@ -81,6 +81,8 @@ esc to interrupt                deepseek-flash · ● high · ~/code/app
 
 **底部**：运行中在模式标签后面追加 `· esc to interrupt`；ask 模式只显示 `esc to interrupt`。右侧是模型、effort 和会话的工作目录；终端较窄时只显示目录名，再窄只显示模型。输入框和底部始终固定在屏幕最下面几行，输出还很少时也是如此；从运行中回到等待输入时输入框原地不动，记录、结束行和输入框之间的间距与等待输入时完全一致。
 
+状态栏末尾的 `4 shells, 2 monitors · ↓ to manage` 表示当前会话有 4 个后台 shell 和 2 个监控任务在运行。数量为零的类别省略，两类都为零时提示消失。宽度足够时，提示与模式、模型等字段同处一行。放不下时，提示排在第二行末尾，优先缩短会话名称。终端极窄时提示也会被裁切，此时仍可输入 `/tasks` 打开列表。
+
 **运行中仍然可以输入**：
 - 直接输入并回车：和 Claude Code 一样，这条消息先显示在工作区下方（`❯ 你的消息`），输入框提示 `Press up to edit queued messages`。模型下一次拿到工具结果时就会读到它，并在这一轮里照着调整；记录里它出现在读到的位置，之后的对话也会带上。这一轮没有再调用工具就结束时，它作为下一条提示词执行。
 - 运行中的输入框和空闲时一样可以输入多行，真正分行显示；多行内容中用 `↑`、`↓` 在行间移动光标。
@@ -90,9 +92,7 @@ esc to interrupt                deepseek-flash · ● high · ~/code/app
 
 运行中的命令菜单支持 `↑`、`↓` 跨过当前五条可见项继续选择，也可用 `PageUp`、`PageDown` 移动五项；选中项始终保持可见。`/copy-session-id` 将完整会话 ID 复制到系统剪贴板。
 
-空闲时输入 `/tasks` 打开后台任务列表：每个任务一行，最新的在前。`↑`/`↓` 选择，`Enter` 看详情，`x` 直接停止，`Esc` 关闭。
-
-运行中输入 `/tasks` 或 `/tasks list` 打开独立任务页，按任务名称和状态查看后台命令与 Agent；列表不展示当前主请求的长提示词。用 `/tasks show ID` 读取最新输出，按 `Esc` 返回对话，再次查询可刷新。查询时当前请求继续执行。`/status` 同样打开独立状态页，包括附着到 Worker 的运行状态。`Ctrl+T` 显示的是待办列表。
+空闲或运行中都可输入 `/tasks` 打开[后台任务面板](#background-tasks)。运行中输入 `/tasks list` 可按名称和状态查看后台命令与 Agent。用 `/tasks show ID` 读取最新输出，再次查询可刷新，当前请求继续执行。`/status` 打开独立状态页，包括附着到 Worker 的运行状态。`Ctrl+T` 显示待办列表。
 
 `/background` 分离的是当前请求的终端视图，同一会话仍由原 worker 执行。分离后可用 `/tasks attach ID` 返回；需要独立对话时用 `/clear` 创建新会话。
 - `/btw 问题`：问一个旁支问题，不打断主任务。
@@ -100,7 +100,7 @@ esc to interrupt                deepseek-flash · ● high · ~/code/app
 
 **长时间运行的命令**：Bash 命令运行超过 3 秒时，命令下方提示 `Ctrl+B to run in background · click to show output`，单击命令可以展开或收起它的最新输出。这时按 `Ctrl+B`，命令转到后台继续运行，记录里显示 `Running in the background (↓ to manage)`，模型接着工作；没有命令在运行时，`Ctrl+B` 仍然是把整个会话转到后台。排队的消息下方提示 `ctrl+x ctrl+s to send now`：按下后正在运行的命令转到后台，模型马上读到这条消息。
 
-**后台命令**：有后台命令在运行时，一轮结束的那一行末尾显示 `· 1 shell still running`，输入框下方显示 `1 shell · ↓ to manage`；还有 Monitor 在运行时，例如 `1 shell, 1 monitor · ↓ to manage`。在空输入框、已经是最新一条历史时按 `↓`，或输入 `/tasks`，打开任务视图：只有一个任务时直接显示它的详情（状态、运行时间、命令、最新输出），按 `x` 停止；有多个时先列出，标题下统计 `1 active shell, 1 monitor`，选中后查看。
+**后台命令**：一轮结束后，结束行末尾的 `· 1 shell still running` 表示还有一个后台命令在运行。输入框下方的状态栏分别显示运行中的 shell 和监控任务数量。
 
 **Monitor**：列表里 Monitor 一行显示它的说明和 `running`；`Enter` 打开 `Monitor details`，里面是状态、运行时间、脚本和最新输出，运行中按 `x` 停止。脚本每输出一行，记录里出现一行 `● Monitor event: "说明": 该行内容`，同一 200 毫秒窗口内的多行合成一条；脚本退出、到期、被停止或因一分钟内事件过多而停止时，也会收到最后一条通知，说明原因；退出、到期和停止的通知还带有事件数。显式设置 `max_runtime_ms` 的 Monitor 还会发送 `renewed` 通知，继续运行同一个脚本直到结束或达到总时限，见[内置工具](./tools.md)。模型正在工作时在下一个工具结果之后读到，空闲时自动开始新的一轮。
 
@@ -139,6 +139,14 @@ esc to interrupt                deepseek-flash · ● high · ~/code/app
 要查看可委派的代理**类型定义**而不是会话，使用 `/agents definitions` 或 `dcl agents list`；`/agents model` 和 `dcl agents model` 用于查看或设置各代理类型的默认模型，见[内置工具](./tools.md)。
 
 **需要你回答时**：工具审批在输入框的位置显示选项菜单，用 `↑`/`↓` 和 `Enter` 或数字键选择，见[审批提示](./permissions.md#审批提示)。计划审批等需要输入文字的问题，提示行会高亮显示"↑ Answer the question above"，输入框前缀变成 `Answer ›`。
+
+### 后台任务面板 {#background-tasks}
+
+输入框为空、已在最新一条历史且光标无法再向下移动时，按 `↓` 打开与 `/tasks` 相同的面板。编辑多行草稿、浏览历史或选择补全项时，方向键仍用于原来的导航。
+
+- **选任务**　列表按行显示任务及状态，即使只有一个活动任务也先显示列表。初始选中 `Earlier in this session (N)`，按 `Enter` 展开或收起本次会话的历史任务。用 `↑`、`↓` 选中任务，按 `Enter` 查看详情，`Esc` 关闭列表。
+- **读命令和输出**　shell 和 Monitor 的详情显示 `Status`、`Runtime`、`Script` 和 `Output`。列表中的长命令可能显示为 `…`，详情中的 `Script` 会完整换行，续行与命令首列对齐。用 `↑`、`↓` 滚动，`Page Up`、`Page Down` 翻页。查看详情后，模型仍会收到任务的完成通知。
+- **返回、关闭或停止**　详情中按 `←` 返回列表并保留选中的任务；按 `Esc`、`Enter` 或空格关闭面板。选中仍在运行的任务时，列表和详情都支持按 `x` 停止。状态刷新为已完成后，详情中的 `x to stop` 提示消失。
 
 ## 快捷键
 
