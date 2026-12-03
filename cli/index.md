@@ -92,7 +92,7 @@ dcl -p "总结 README" < /dev/null           # 一次性任务
  Tab: cwd/all · Ctrl+A: cwd/all · Ctrl+B: current branch · Space: preview · Ctrl+R: rename · Type to search · Esc: cancel
 ```
 
-和 Claude Code 一样，用 `/resume`、`--resume` 或 `--continue` 恢复会话后，屏幕先重新显示之前的对话，再出现输入框；当前的权限模式保持不变。退出 dcl 时会打印一行 `Resume this session with: dcl --resume 会话ID`，方便之后回到这个会话。
+用 `/resume`、`--resume` 或 `--continue` 恢复会话后，屏幕先重新显示之前的对话，再出现输入框；当前的权限模式保持不变。在 `/agents`、`/subagents` 或 `dcl agents` 的列表里按 `Enter` 也能恢复选中的会话；空格只预览。退出 dcl 时会打印一行 `Resume this session with: dcl --resume 会话ID`，方便之后回到这个会话。
 
 通过 `/resume`、`dcl --resume ID` 或不带新任务的 `dcl --continue` 恢复会话后，模型会等待你的输入。此时可以滚动历史、查看 `/status`、切换视图；后台完成通知会保留，定时任务、异步 Hook 和提示词建议不会因此发起模型请求。
 

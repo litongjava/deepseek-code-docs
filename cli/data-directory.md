@@ -31,7 +31,7 @@ Linux 上可以显式开启[本地协调](./local-coordination.md)，再用 `dcl
 
 ## 目录里有什么
 
-数据目录根只放固定入口和七个分类目录。分类目录按需创建，没有使用到的功能不会留下空目录。
+数据目录根包含固定入口和按功能分类的目录。收藏目录在第一次保存回复时创建。
 
 | 路径 | 内容 |
 |---|---|
@@ -43,6 +43,7 @@ Linux 上可以显式开启[本地协调](./local-coordination.md)，再用 `dcl
 | `mcp-servers.json`、`mcp-servers.lock` | 应用级 MCP 配置和锁，见 [MCP](./mcp.md) |
 | `config/` | 供应商和用户配置：`config.json`、`settings.json`、`providers.json`、`keybindings.json`、`tips.json`、`customization.json`、`skill-states.json`、`mcp-states.json`、`agent-models.json`、`remote-control.json`、`github-token.json`、`startup-prompts.json`、`cli.json`、`statusline.json`、`composio_config.json`、`orchestrator.toml`、`anthropic-oauth.dat`/`.lock`、`scroll-speed`，以及 `backups/` |
 | `data/sessions/<storage_key>/session.db` | 每个会话独立的 SQLite 数据库（当前架构版本 v17），保存消息、工具调用和请求历史；所有表名统一带 `deepseek_code_` 前缀，由 `session_schema.sql` 统一建表；`deepseek_code_tool_calls` 通过 `request_id` / `provider_call_id` 关联 `deepseek_code_model_requests`，请求轨迹按单次请求拆行存入 `deepseek_code_message_trajectory_requests`，支持按步精确重放每轮思考与工具调用，并去重恢复工具图片输出 |
+| `knowledge/favorites/<标题>.md` | 在终端输入 `/favorite` 收藏的助手回复，每条一个 Markdown 文件；不在 `data/knowledge/` 中 |
 | `data/global-blobs/` | 共享附件和导出正文 |
 | `data/session-tasks/` | 旧版 `tasks/` 的会话任务数据库迁到这里；`projects/` 保存项目任务数据库 |
 | `data/workspaces/` | 应用托管的会话工作区 |
@@ -98,7 +99,7 @@ v17 起不再使用按消息整行存储大 JSON 数组的旧 `message_trajector
 
 首次使用分库版本时，会话列表起初为空，即使数据目录中已有旧库也是如此。dcl 不打开、改名或删除旧的 `deepseek_code.db` 及其 `-wal`、`-shm` 文件，也不会自动导入旧历史。需要查阅升级前的会话时，可用旧版 dcl 打开原数据目录。
 
-整机迁移或备份时，先退出使用该目录的 dcl、Desktop、服务器和后台 Worker，再复制整个数据目录，包括根目录的 `global.db`、`layout.json`、`README.md`、`skills/`、`memory/profile/`、`mcp-servers.json`，以及 `config/`、`data/`、`state/`、`tasks/`、`cache/`、`diagnostics/`、`resources/`。`state/locks/` 是运行时锁，停止实例后不需要保留，但和其他目录一起复制不会损坏数据。项目文件和外部附件另行备份。
+整机迁移或备份时，先退出使用该目录的 dcl、Desktop、服务器和后台 Worker，再复制整个数据目录，包括根目录的 `global.db`、`layout.json`、`README.md`、`skills/`、`memory/profile/`、`knowledge/favorites/`、`mcp-servers.json`，以及 `config/`、`data/`、`state/`、`tasks/`、`cache/`、`diagnostics/`、`resources/`。`state/locks/` 是运行时锁，停止实例后不需要保留，但和其他目录一起复制不会损坏数据。项目文件和外部附件另行备份。
 
 ## 导出一个会话
 
