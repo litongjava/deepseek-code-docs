@@ -700,7 +700,7 @@ State: TESTING
 > 输入消息
 ```
 
-`Tab` 在 Coder、Reviewer 和报告视图之间切换；`Enter` 打开选中项；`Esc` 返回上一层。操作方式与现有的 `/subagents`、`/workflows` 页面保持一致，查看消息不会消费收件箱，也不会启动或恢复代理。
+`Tab` 在 Coder、Reviewer 和报告视图之间切换；`Enter` 打开选中项；`Esc` 返回上一层。这里查看消息不会消费收件箱，也不会启动或恢复代理。要进入子代理会话继续聊天，使用 `/subagents` 并按 `Enter`。
 
 ### 11.4 命令
 

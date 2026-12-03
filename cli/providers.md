@@ -117,7 +117,7 @@ dcl 不把 API Key 写进会话记录，使用时按下面的顺序确定读哪�
 
 在交互式终端里直接运行 `/provider`，会打开交互式提供商面板，包含 `provider`、`Accounts`、`Models` 三个页面（按 `Tab` 切换，`Esc` 关闭）：
 
-- **`provider` 页面**：顶部输入框支持实时搜索筛选；上方 `connected` 列出已保存的提供商（当前会话提供商带 `•` 标记，显示协议、主机、模型数和凭据状态），下方 `add a connection` 列出常用提供商预设（默认首项为 `OpenCode · OpenAI Responses · opencode.ai`）。
+- **`provider` 页面**：顶部输入框支持实时搜索筛选；上方 `connected` 列出已保存的提供商（当前会话提供商带 `•` 标记，显示协议、主机、模型数和凭据状态），下方 `add a connection` 列出常用提供商预设（默认首项为 `OpenCode · OpenAI Responses · opencode.ai`，亦内置 `Openference` 等兼容预设，默认接口 `https://api.openference.com/v1`、环境变量 `OPENFERENCE_API_KEY`）。
   - `↑` / `↓`：选择条目；
   - `Enter`：在已连接提供商上查看并切换其模型；在 `add a connection` 预设上打开预填表单；
   - `Ctrl+A`：打开新增连接表单（`name` / `api` / `protocol` / `address` / `key`，`Tab` 或 `↑`/`↓` 切字段，`←` / `→` 或 `Space` 在 `api` 行切换 `OpenAI` / `OpenAI Responses` / `Anthropic` / `Gemini`，在 `protocol` 行切换对应协议变体，如 `OpenAI Responses` 下的 `openai-responses` / `openai-codex-responses` / `azure-openai-responses`）；填写凭据后按 `Enter` 自动抓取模型列表；
@@ -139,7 +139,7 @@ dcl 不把 API Key 写进会话记录，使用时按下面的顺序确定读哪�
 | `/model refresh` | 刷新当前提供商的模型列表 |
 | `/test` | 用当前提供商和模型发一个很小的请求，确认能连通 |
 
-`/provider` 和 `/model` 都接受列表里的编号，输入编号和输入 ID 效果相同，直接回车保持当前选择。在支持方向键的终端里，`/model` 会打开选择列表，`←`、`→` 调整本次会话的思考强度，`Enter` 切换模型，`Esc` 取消。
+`/provider` 和 `/model` 都接受列表里的编号，输入编号和输入 ID 效果相同，直接回车保持当前选择。在支持方向键的终端里，`/model` 会打开带 `Search…` 搜索框的选择列表（样式与 `/resume` 一致），列出所有已保存且启用的提供商模型，每项按 `<provider_id>:<model_id>(<effort>)` 显示（当前生效模型带 `✔`）；输入文字实时筛选，`←`/`→` 在不清空搜索词的前提下调整本次会话的思考强度，`Enter` 切换模型并保存强度，`Esc` 取消。
 
 切换时对话历史保留，并保存所选提供商和模型作为新会话的默认值。恢复已有会话时使用该会话保存的选择；显式启动参数仍优先于默认值。
 
