@@ -151,7 +151,7 @@ esc to interrupt                deepseek-flash · ● high · ~/code/app
 | `Ctrl+O` | 打开整个会话的详细记录，见[工具调用](./tool-calls.md) |
 | `Ctrl+T` | 显示或隐藏待办列表（☒ 已完成，☐ 未完成，进行中的加粗），运行中也可用 |
 | `Alt+P` | 打开模型选择（同 `/model`），`←`/`→` 调整 effort |
-| `↑` / `↓` | 历史提示词 |
+| `↑` / `↓` | 浏览历史提示词，底部状态栏同步显示位置提示（如 `History 84/100`） |
 | `Ctrl+R` | 搜索历史提示词 |
 | `Tab` / `→` | 接受建议补全（输入框为空时） |
 | `Ctrl+U` / `Ctrl+K` | 删除光标前 / 后的内容；之后下方提示 `Ctrl+Y to paste deleted text` |
