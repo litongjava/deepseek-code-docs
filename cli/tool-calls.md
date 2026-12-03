@@ -7,7 +7,7 @@
 在默认工具布局（`Tool display = default`）下，工具调用一开始就以它在记录里的样子出现在工作区：上一段内容的正下方是标题，下面一行 `⎿  Running…`，运行超过 2 秒时附上已用时间。调用结束后，结果在同一位置替换 `Running…`，整个画面不跳动，阅读的视线自然往下走：
 
 ```text
-● #3 Bash(npm test)
+○ #3 Bash(npm test)
   ⎿  Running… (5s)
 ```
 
