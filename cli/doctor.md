@@ -46,10 +46,17 @@
 
 | 要看什么 | 会话内命令 | 结果 |
 | --- | --- | --- |
-| 技能用量 | `/doctor skill` 或 `/skill-doctor` | 直接打开 `/skills` 的 [Stats 页](./skills.md#stats)，显示上下文开销、近 7 天 token、调用次数和最近使用时间。原有的复数命令 `/doctor skills` 仍输出文本，不打开面板。 |
-| 项目经验 | `/doctor experience` 或 `/experience-doctor` | 显示当前工作区的 `.agents/experience/` 条目，包括一级子目录下的条目。报告列出新会话索引的预计开销、每个条目的读取次数和最近读取时间；跳过的文件会显示路径和原因，不显示正文。 |
+| 技能用量 | `/doctor skill` 或 `/skill-doctor` | 直接打开 `/skills` 的 [Stats 页](./skills.md#stats)。表格列出每个技能的来源、上下文开销、近 7 天 token、调用次数和最近使用时间。原有的复数命令 `/doctor skills` 仍输出文本，不打开面板。 |
+| 项目经验 | `/doctor experience` 或 `/experience-doctor` | 打开只读的 Experience 统计页，显示当前工作区 `.agents/experience/` 中的条目，包括一级子目录下的条目。表格列出每个条目的文件、索引开销、近 7 天 token、读取次数和最近读取时间；跳过的文件会显示路径和原因，不显示正文。 |
 
 这两组别名都不调用模型。在终端按 `Esc` 返回；脚本中用 `dcl -p '/doctor skill'` 或 `dcl -p '/doctor experience'` 直接输出文本。
+
+两种报告用同一种表格：名称和来源左对齐，数字列右对齐。开销显示为 `~N`；不足 20 个 token 显示 `< 20`；不在当前列表中显示 `-`，表示不占上下文。表格下方说明各列含义。
+
+- **文本输出**（`-p` 和脚本）：表头小写，次数带 `×`，如 `3×`。技能报告末尾另列“Plugins not used recently”，即 14 天内没有用过的已启用插件，并提示在 `/plugins` 中管理。
+- **终端面板**：表头首字母大写，次数不带 `×`，结论前加 `ℹ`。从 `/skill-doctor` 进入时，面板顶部提示该命令已并入 Stats 页。
+
+有技能在列表中但从未调用时，技能报告会给出数量和处理方法：在 `/skills` 中关闭，或用 `/skills state NAME off`。经验报告同样会给出已列入索引但从未读取的条目数量，建议在 `/config` 中关闭 Experience，或删除不再适用的条目。历史统计不完整时，两种报告都不给出这类建议。
 
 经验报告中的 `reads` 只计算已记录且成功返回结果的 `Read` 调用。条目出现在索引中不算一次读取。`7d tokens` 按近 7 天这些调用的输出大小估算，不是计费用量。关闭 Experience 后，新会话的索引开销为零，历史读取仍可查看。
 
