@@ -176,16 +176,16 @@ Shell 名称支持 `brush`、`bash`（Windows 交互配置下使用 `git-bash`�
 
 ### 内置 `brush`（Rust POSIX/Bash Shell）
 
-`brush` 是直接内置在 DeepSeek Code 引擎中的 Rust POSIX/Bash 兼容 Shell（基于 `brush-core` + `brush-builtins` + 全量跨平台 `brush-coreutils-builtins`），无需安装 Git Bash 或启动 WSL2 即可在 Windows/macOS/Linux 上使用标准 Bash 语法和常用 GNU coreutils（`ls`、`cat`、`cp`、`mv`、`rm`、`mkdir`、`head`、`tail`、`wc`、`sort`、`uniq`、`tr`、`cut`、`tee`、`date`、`du`、`df`、`mktemp`、`base64`、`sha256sum`、`md5sum` 等，在 Windows 上优先于 `cmd` 同名命令）：
+`brush` 是直接内置在 DeepSeek Code 引擎中的 Rust POSIX/Bash 兼容 Shell（基于 `brush-core` + `brush-builtins` + 全量跨平台 `brush-coreutils-builtins` + `findutils`），无需安装 Git Bash 或启动 WSL2 即可在 Windows/macOS/Linux 上使用标准 Bash 语法和常用 GNU coreutils / findutils（`ls`、`find`、`xargs`、`cat`、`cp`、`mv`、`rm`、`mkdir`、`head`、`tail`、`wc`、`sort`、`uniq`、`tr`、`cut`、`tee`、`date`、`du`、`df`、`mktemp`、`base64`、`sha256sum`、`md5sum` 等，在 Windows 上优先于 `cmd` 同名命令与 `System32\find.exe`）：
 
 ```powershell
 dcl config set shell.toolDefault brush
 dcl config set shell.toolDefault git-bash   # 随时切回 Git Bash
 ```
 
-- **执行架构**：前台命令、后台任务（`run_in_background: true`）与 `Monitor` 均运行在进程内/专属 OS 线程中，并通过独立的 Windows Job Object（Linux 进程跟踪）管理所有派生的子孙进程树，超时或 `TaskStop` 取消时整棵清理且不影响宿主 `dcl`。
-- **独立子进程场景**：仅 `detach: true` 与启用 OS 沙箱时通过 `dcl --exec-brush` 拉起独立子进程。
-- **提示词与限制**：选择 `brush` 时，环境提示词自动写入 `Shell: brush` 并列出内置 coreutils；`brush` 不提供交互式 PTY 终端（`terminalDefault` 请保持 `auto` 或选择 `git-bash`/`pwsh`/`wsl`，但 CLI 的 `!` 命令模式支持 `brush`）。
+- **执行架构**：前台命令、后台任务（`run_in_background: true`）与 `Monitor` 均运行在进程内/专属 OS 线程中，并通过独立的 Windows Job Object（启用 `JOB_OBJECT_LIMIT_BREAKAWAY_OK`，允许合法守护进程如 `dsb` / `adb` breakaway 存活；超时或 `TaskStop` 取消时整棵清理其余子孙进程且不影响宿主 `dcl`）。
+- **独立子进程场景**：仅 `detach: true`（Windows 下使用 `CREATE_NO_WINDOW` 无黑窗启动，且不再套用 kill-on-close Job Object）与启用 OS 沙箱时通过 `dcl --exec-brush` 拉起独立子进程。
+- **提示词与限制**：选择 `brush` 时，环境提示词自动写入 `Shell: brush` 并列出内置 coreutils/findutils（Windows 上请使用 `D:/...` 盘符路径而非 MSYS2 `/d/...`）；`brush` 不提供交互式 PTY 终端（`terminalDefault` 请保持 `auto` 或选择 `git-bash`/`pwsh`/`wsl`，但 CLI 的 `!` 命令模式支持 `brush`）。
 
 Bash 路径优先级：`DEEPSEEK_CODE_BASH_PATH` 环境变量 → `shell.bashPath` → 自动发现。显式路径必须是存在的绝对文件路径；不能填 System32 或 WindowsApps 中的 WSL Bash 别名。路径失效时直接报错。将 `bashPath` 设为 `null` 或删除该字段可恢复自动发现。
 
