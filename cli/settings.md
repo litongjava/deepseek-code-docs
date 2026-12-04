@@ -20,6 +20,7 @@
 | `assistant_name` | `deepseek code` | 模型在内置系统提示词中的名称，见[助手名称](#助手名称) |
 | `spinnerTipsEnabled` | `true` | 运行中是否在状态行下显示提示，见[运行提示](./tips.md) |
 | `promptSuggestionEnabled` | `true` | 一轮结束后是否生成下一句建议，见[建议补全](./suggestions.md) |
+| `idleCompaction` | `true` | 会话空闲时，在提示词缓存到期前压缩很长的对话，见[空闲时压缩](./context-and-cost.md#空闲时压缩) |
 | `summarize_long_command_output` | `true` | 为模型标出长命令输出中省略的字节、整行和相关原文，见[发给模型的工具结果](./context-and-cost.md#发给模型的工具结果) |
 | `colorScheme` | `default` | 工具记录的配色，可选 `e-ink`，见[终端配色与工具显示](#终端配色与工具显示) |
 | `toolDisplay` | `default` | 工具结果的布局，可选 `compact`，见[紧凑工具记录](./tool-calls.md#紧凑工具记录) |

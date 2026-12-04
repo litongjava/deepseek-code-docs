@@ -27,6 +27,25 @@
 
 `/cost` 是 Claude Code 中对应命令的名字，显示的内容与 `/usage` 相同。`/status` 在空闲与运行中均打开可滚动的独立状态页；`/config`、`/cost` 不带参数时打开设置对话框（Status、Config、Usage、Stats 四页，`←`/`→` 切换）。Stats 页和 Claude Code 一样显示一年内每天的使用热力图，以及全部时间、最近 7 天或 30 天（按 `r` 切换）的常用模型、总 token、会话数、最长会话、活跃天数、连续使用天数、最活跃的一天、各类 token 合计和各模型的用量：Config 页列出模型、权限模式、effort、自动压缩、主题、[工具配色与布局](./settings.md#终端配色与工具显示)、编辑模式（Editor mode）等设置的当前值，可按名称或设置键筛选；和 Claude Code 一样，按 `Enter` 或空格把选中的设置原地切换到下一个值，模型、提供商和状态行打开各自的选择界面。输入框上方右侧的 `● medium · /effort` 显示当前使用的 effort。
 
+## 空闲时压缩
+
+提供商只在一段时间内保留提示词缓存。缓存到期后，下一轮要按未命中缓存的价格重新发送整段历史。交互会话停在输入框时，dcl 会在缓存到期前压缩很长的对话，这样摘要请求仍能读取缓存。完成后显示压缩结果和一行说明：
+
+```text
+● Compacted while idle, before the prompt cache expired · turn off with "idleCompaction": false in ~/.deepseek-code/config/settings.json
+```
+
+同时满足以下条件时才会压缩：
+
+- 当前上下文估算达到 20 万 tokens。可用环境变量 `DEEPSEEK_CODE_IDLE_COMPACT_MIN_TOKENS` 修改。
+- 最近一次请求使用当前的模型和提供商，且用量中有缓存读取或写入。
+- 缓存即将到期。DeepSeek 按 1 小时计算，其他提供商按 5 分钟计算，从最近一次请求开始时计时。到期前约 1 分钟开始压缩，DeepSeek 为约 6 分钟。
+- 自动压缩没有用 `/autocompact off` 关闭。
+
+压缩时可以按 `Esc` 取消。此时输入的文字会留在输入框中，不会自动提交。取消或失败后，dcl 等到下一轮对话结束才会再次尝试。错过到期时间（例如电脑休眠）时不压缩，刚恢复、还没有提交过输入的会话也不压缩。
+
+要关闭此功能，在数据目录的 `config/settings.json` 中设置 `"idleCompaction": false`，或在 `/config` 的 **Config** 页把 **Idle compaction** 改为 `off`。更改立即生效。
+
 ## 查看压缩结果
 
 在交互终端手动执行 `/compact` 后，或在历史记录中回看该压缩边界时，可以看到如下文字摘要：
