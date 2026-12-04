@@ -1,6 +1,6 @@
 # 联网搜索与深度研究
 
-模型用两个工具访问网络：`WebSearch` 搜索网页，`WebFetch` 读取一个网页。`/deep-research` 在此基础上做多角度的联网研究，并核实结论。
+模型用 `WebSearch` 搜索网页，用 `web-fetch` 子代理读取网页，子代理再调用 `WebFetch` 工具。`/deep-research` 在此基础上做多角度的联网研究，并核实结论。
 
 ## 配置联网搜索
 

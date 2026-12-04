@@ -27,6 +27,7 @@ MCP 服务的工具以 `mcp__服务名__工具名` 的名字出现，见[MCP 服
 - `ToolLoad`：按目录中的完整名称加载工具定义，见[工具目录与加载](#工具目录与加载)。
 
 - `Python`：直接运行一段 Python 源码，不经过 shell，见下文。
+- `MySQL`、`Postgres`、`SQLite`：用保存好的连接执行 SQL，见[数据库工具](./database-tools.md)。
 - [`ContextSearch`](#contextsearch)：在当前会话已保存的历史中检索原文。
 - `ApplyPatch`：跨文件文本补丁（支持增/改/删/移动重命名）。`MultiEdit` 已合并入 `Edit`（保留旧名兼容别名与历史回放）；`ListDir` 默认对模型隐藏（已由 `Glob` 覆盖，需兼容时可在工具配置中显式开启）。
 - `DeepSeekCode`、`ClaudeCode`、`Codex`：把子任务交给本机的另一个 dcl、Claude Code 或 Codex，见[外部代理](./external-agents.md)。
@@ -90,7 +91,7 @@ Monitor 只在当前会话运行时存在，会话结束随之停止。它和 Ba
 - **权限与沙箱**：`Python(...)` 的 subject 是 `code`，不是 shell 命令；`Python(*)` 等价于放行任意代码，不能当作代码审查。计划模式默认拒绝 Python。开启[沙箱](./sandbox.md)时解释器直接被沙箱包装，Windows 上和 Bash 一样明确报错，不会静默放行。Python 不提供 `dangerouslyDisableSandbox`。
 - **默认加载**：和 `Monitor` 一样默认只开“按需加载”，模型调用 `ToolLoad` 并传入 `{"names":["Python"]}` 后，从下一次请求开始可以用它。新会话的环境块会列出默认解释器路径和版本。系统提示还会要求：纯 Python 片段、数值实验或查看 Python 对象时优先加载并使用 Python 工具，不要用 Bash heredoc 或 `python -c`；需要 shell 语法、脚本参数或 `python -m` 时才用 Bash。
 
-**Agent**：默认在后台运行（`run_in_background` 默认为 `true`），子代理结束时通知模型；设为 `false` 时本轮等待结果。可以用 `subagent_type` 选择代理类型，`isolation: "worktree"` 让子代理在独立的 Git worktree 中工作。
+**Agent**：默认在后台运行（`run_in_background` 默认为 `true`，`web-fetch` 类型默认为 `false`），子代理结束时通知模型；设为 `false` 时本轮等待结果。可以用 `subagent_type` 选择代理类型，`isolation: "worktree"` 让子代理在独立的 Git worktree 中工作。
 
 决定委派较大任务后，可以先启用并使用内置技能 [task-template](./skills.md#task-template) 写好任务说明，再把说明作为 `Agent` 的 `prompt`。
 
@@ -105,6 +106,7 @@ Agent 工具的说明里会列出当前可用的代理类型，每种一行，�
 - `general`：通用代理，使用会话的全部工具和权限。
 - `guide`：结合现有资料解释应用和项目的工作流程。
 - `verify`：按要求运行相关测试、收集证据并如实报告结果。
+- `web-fetch`：读取网页并回答问题，只有 `WebFetch` 一个工具，默认在前台运行。见[用 web-fetch 子代理读网页](./web-fetch.md#web-fetch-agent)。
 
 `explore` 和 `plan` 只能用 `Read`、`Glob`、`Grep`、`ListDir`、`Bash`、`WebFetch` 和 `WebSearch`，不能修改文件。它们的 `Bash` 只放行只读命令，例如 `git log`、`git blame`、`ls`、`find`、`cat`；其他命令、后台运行和脱离运行都会被拒绝。你自己定义的代理类型也会出现在列表里，`/agents definitions` 可以查看全部类型。
 
@@ -178,13 +180,13 @@ dcl tasks import-plan --workspace <项目目录> --session <会话 UUID> --plan 
 - 只开按需：默认不加载；模型用 `ToolLoad` 加载后，从下一次请求开始可以调用。
 - 两个都关：目录中不列出，加载和直接调用都会被拒绝。
 
-默认只有这些核心工具两个开关都打开：`Bash`、`Read`、`Write`、`Edit`、`Grep`、`Glob`、`Skill`、`ToolLoad`、`AskUserQuestion`、`EnterPlanMode`、`ExitPlanMode`、`TaskGet`、`TaskStop`、`TodoRead`、`TodoWrite`、`WebFetch`、`WebSearch`（`MultiEdit` 已合并进 `Edit`）。对于**新建会话**，dcl 还会按首个模型所属家族自动锁定本次会话的默认编辑工具档位（未在 `customization.json` / `/tools` 显式覆盖时生效）：
+默认只有这些核心工具两个开关都打开：`Bash`、`Read`、`Write`、`Edit`、`Grep`、`Glob`、`Skill`、`ToolLoad`、`AskUserQuestion`、`EnterPlanMode`、`ExitPlanMode`、`TaskGet`、`TaskStop`、`TodoRead`、`TodoWrite`、`WebSearch`（`MultiEdit` 已合并进 `Edit`）。对于**新建会话**，dcl 还会按首个模型所属家族自动锁定本次会话的默认编辑工具档位（未在 `customization.json` / `/tools` 显式覆盖时生效）：
 
 - **OpenAI 家族模型**（`gpt*`、`chatgpt*`、`codex*`、`o1`/`o3`/`o4`）：默认常驻 `ApplyPatch`，对模型隐藏 `Edit` 和 `Write`（既不在常驻列表也不在 `ToolLoad` 目录，直接调用会被拒绝）。
 - **其他模型**：默认常驻 `Edit` 和 `Write`，对模型隐藏 `ApplyPatch`。
 - **恢复与分叉会话**：已存在的旧会话及分叉会话沿用其创建时锁定的工具档位，不会因恢复或会话内切换模型而改动工具列表（以保护 Prompt Cache）。
 
-其他内置工具默认只开“按需加载”，例如 `Python`、`ListDir`、`Monitor`、`LSP`、`Agent`、`Workflow`、`ContextSearch`、定时任务和桌面操作。按默认设置，`TodoRead` 和 `TodoWrite` 从第一次请求起即可直接使用，按需目录中不会再列出它们。之后新增的内置工具同样默认按需加载，不会自动进入核心名单。
+其他内置工具默认只开“按需加载”，例如 `WebFetch`、`Python`、`MySQL`、`Postgres`、`SQLite`、`ListDir`、`Monitor`、`LSP`、`Agent`、`Workflow`、`ContextSearch`、定时任务和桌面操作。按默认设置，`TodoRead` 和 `TodoWrite` 从第一次请求起即可直接使用，按需目录中不会再列出它们。之后新增的内置工具同样默认按需加载，不会自动进入核心名单。
 
 “启用”不是总开关：关掉它只表示不再默认加载，模型仍然可以按需发现这个工具。核心名单只决定默认值，任何一个工具的开关都可以修改。
 

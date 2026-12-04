@@ -1,5 +1,33 @@
 # WebFetch
 
+<a id="web-fetch-agent"></a>
+
+## 用 web-fetch 子代理读网页
+
+主会话默认不带 `WebFetch` 工具。需要读网页时，模型启动内置的 `web-fetch` 子代理，把完整网址和问题写进 `prompt`：
+
+```json
+{
+  "description": "读取发布说明",
+  "subagent_type": "web-fetch",
+  "prompt": "读取 https://example.com/changelog ，列出最新版本号、发布日期和不兼容变更，并附原文引用。"
+}
+```
+
+子代理在自己的上下文里读网页，主会话只收到带来源网址的答案，网页正文不占用主会话的上下文。
+
+- **只能读网页**：它只有 `WebFetch` 一个工具，不能搜索、运行命令或读写本地文件。需要先找网址时，由主会话调用 `WebSearch`。
+- **默认在前台运行**：主会话等它返回再继续。需要同时做别的事时，传 `run_in_background: true`。
+- **可以继续追问**：用 `SendMessage` 向同一个子代理提问，它保留已读过的内容。
+- **可以换模型**：`/agents model web-fetch <模型 ID>` 让它使用更快、更便宜的模型，默认沿用父会话的模型。
+- **审批不变**：访问新域名、本机地址和明文 HTTP 的规则与直接调用 `WebFetch` 相同。
+
+`explore`、`plan` 和 `guide` 子代理仍然直接带有 `WebFetch`。
+
+如果希望主会话也直接使用 `WebFetch`，在 `/tools` 中打开它的“启用”。保持默认时，模型仍可用 `ToolLoad` 按需加载。把两个开关都关闭会彻底停用 `WebFetch`，`web-fetch` 子代理也就无法读取网页。
+
+## WebFetch 工具
+
 参数：`url`、`prompt`，可选 `offset`。`WebFetch` 先将网页转为清洁文本：
 
 - **短页直返（≤ 20,000 字符）**：直接返回清洁后的正文，不再额外调用模型做摘要，响应更快且无信息折损。
