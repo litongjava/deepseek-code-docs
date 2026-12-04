@@ -101,7 +101,7 @@ dcl mcp add --transport ws live wss://mcp.example.com/ws
 /mcp state <服务> <状态>         # 设置状态
 ```
 
-服务可以写 ID，也可以写显示名称。会话外使用 `dcl mcp state`，参数相同。`/mcp` 菜单在每个服务后面显示状态，进入服务后可用 **Enable** 或 **Disable** 启停服务，用 `Set state` 修改工具的可见性。也可在 `/tools` 的 Mcp 页查看服务状态和上下文开销。
+服务可以写 ID，也可以写显示名称。会话内的 `/mcp state` 显示当前工作区所选模式的有效状态。在该模式中启用原本全局关闭的服务后，worker 会启动它。会话外使用 `dcl mcp state`，参数相同。`/mcp` 菜单在每个服务后面显示状态，进入服务后可用 **Enable** 或 **Disable** 启停服务，用 `Set state` 修改工具的可见性。也可在 `/tools` 的 Mcp 页查看服务状态和上下文开销。
 
 交互终端中，只有会话 worker 启动和管理 MCP 服务。安装或修改 MCP 服务、插件或技能后，可以继续使用当前会话，下一轮请求会看到更新。
 
