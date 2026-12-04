@@ -28,6 +28,7 @@ MCP 服务的工具以 `mcp__服务名__工具名` 的名字出现，见[MCP 服
 
 - `Python`：直接运行一段 Python 源码，不经过 shell，见下文。
 - `MySQL`、`Postgres`、`SQLite`：用保存好的连接执行 SQL，见[数据库工具](./database-tools.md)。
+- `SSH`：用保存好的连接在远程主机上执行命令，支持密码和密钥登录，见 [SSH 工具](./ssh.md)。
 - [`ContextSearch`](#contextsearch)：在当前会话已保存的历史中检索原文。
 - `ApplyPatch`：跨文件文本补丁（支持增/改/删/移动重命名）。`MultiEdit` 已合并入 `Edit`（保留旧名兼容别名与历史回放）；`ListDir` 默认对模型隐藏（已由 `Glob` 覆盖，需兼容时可在工具配置中显式开启）。
 - `DeepSeekCode`、`ClaudeCode`、`Codex`：把子任务交给本机的另一个 dcl、Claude Code 或 Codex，见[外部代理](./external-agents.md)。
@@ -186,7 +187,7 @@ dcl tasks import-plan --workspace <项目目录> --session <会话 UUID> --plan 
 - **其他模型**：默认常驻 `Edit` 和 `Write`，对模型隐藏 `ApplyPatch`。
 - **恢复与分叉会话**：已存在的旧会话及分叉会话沿用其创建时锁定的工具档位，不会因恢复或会话内切换模型而改动工具列表（以保护 Prompt Cache）。
 
-其他内置工具默认只开“按需加载”，例如 `WebFetch`、`Python`、`MySQL`、`Postgres`、`SQLite`、`ListDir`、`Monitor`、`LSP`、`Agent`、`Workflow`、`ContextSearch`、定时任务和桌面操作。按默认设置，`TodoRead` 和 `TodoWrite` 从第一次请求起即可直接使用，按需目录中不会再列出它们。之后新增的内置工具同样默认按需加载，不会自动进入核心名单。
+其他内置工具默认只开“按需加载”，例如 `WebFetch`、`Python`、`MySQL`、`Postgres`、`SQLite`、`SSH`、`ListDir`、`Monitor`、`LSP`、`Agent`、`Workflow`、`ContextSearch`、定时任务和桌面操作。按默认设置，`TodoRead` 和 `TodoWrite` 从第一次请求起即可直接使用，按需目录中不会再列出它们。之后新增的内置工具同样默认按需加载，不会自动进入核心名单。
 
 “启用”不是总开关：关掉它只表示不再默认加载，模型仍然可以按需发现这个工具。核心名单只决定默认值，任何一个工具的开关都可以修改。
 
