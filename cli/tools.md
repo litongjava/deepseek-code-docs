@@ -55,7 +55,7 @@ Git 操作（如 `git status`、`git diff`、`git log`、`git add`、`git commit
 
 **Edit、Write 与 ApplyPatch**：修改、删除或移动已有文件（以及覆盖已有目标）前必须有读取记录；`Read`（含多文件读取）和经过核对的 CodeGraph 源码响应均可建立记录。文件在读取后被改过时会拒绝（返回 `File has been modified since read`，需重读后再试），见[修改前必须先读取](./tool-calls.md#修改前必须先读取)。`Edit` 同时支持单处替换（`old_string`/`new_string`）与同文件原子多处替换（`edits` 数组）；`ApplyPatch` 支持跨文件补丁及敏感路径确认审批，并在计划模式下支持直接修改当前会话的计划文档。
 
-**Glob**：支持单模式 `pattern` 或多模式数组 `patterns`（单次遍历同时匹配多个 glob 模式，结果自动去重并按最近修改时间排序，上限 100 条），可配合 `path` 指定目录。
+**Glob**：支持单模式 `pattern` 或多模式数组 `patterns`（单次遍历同时匹配多个 glob 模式，结果自动去重并按最近修改时间排序，上限 100 条），可配合 `path` 指定目录。当默认 Shell 为内置 `brush` 时，`Glob`、`Grep` 与 `Read` 返回的路径统一使用正斜杠 `/`（例如 `D:/code/project/foo.md`），可直接用于 `brush` 命令而无需反斜杠转义。
 
 **Grep**：参数和 Claude Code 相同：`pattern`、`path`、`glob`、`type`、`output_mode`（`content`、`files_with_matches`、`count`）、`-i`、`-n`、`-A`/`-B`/`-C`、`multiline`、`head_limit`、`offset`。
 
@@ -69,7 +69,7 @@ Git 操作（如 `git status`、`git diff`、`git log`、`git add`、`git commit
 - **管道按原命令报告退出码**：bash 和 zsh（包括 Windows 上的 Git Bash）加上 `pipefail`，所以 `失败命令 | head` 不会再显示为成功。输出被 `head` 之类的读取方提前截断时，bash 退出码为 141，原始结果里 `pipeline_sigpipe` 和 `success` 均为 `true`。模型会看到退出码和下游提前关闭管道的说明。其他输出规则见[发给模型的工具结果](./context-and-cost.md#发给模型的工具结果)。
 - **工作目录在调用之间保留（批内快照隔离）**：上一次 `cd` 进入的目录，下一次调用仍然在那里。bash、sh、zsh、PowerShell（pwsh 和 Windows PowerShell）、Windows 上的 Git Bash 和 `cmd` 都支持；shell 变量不保留。同一轮模型输出多个前台 `Bash` 调用时，会在批前冻结 `batch_start_cwd`，批内每条命令均以同一批前目录启动，不读取同批前序调用刚写入的目录变更，仅在整批结束后提交最终有效目录变更，避免同批多条 `cd <子目录>` 互相踩踏报错。
 - 如果目录跑到了项目之外，下一次调用回到项目根目录，结果里附一句 `Shell cwd was reset to <项目目录>`。当 `shell-cwd` 位于子目录（不同于工作区根目录）且命令重复前置 `cd <当前目录>`（含 Git Bash `/d/...` 与 Windows `D:/...` 路径写法）时，结果 metadata 会直接提示 `Bash already runs in <目录>; omit redundant leading 'cd'.`。
-- **运行中纠偏与首条提示（`SESSION_TIPS`）**：系统提示词中包含固定的 Shell 与工具使用说明，覆盖多行短脚本合并、优先使用 `codegraph` CLI、项目相关文件落盘规范（临时文件写 `./temp/`、非临时文件写 `./permanent/`、文档写 `./docs/`，避免写入系统临时目录）以及 `detach: true` 规范。执行过程中，引擎还会对 5 类高置信度反模式向模型注入**非落库、每类独立 4 轮冷却**的临时 `<system-reminder>` 纠偏（同轮多命中合并为一条）：① 冗余前置 `cd`；② 前台 `sleep` / `for` 轮询等待；③ 高频独立内联 `python -c` / heredoc（≥ 2 次且 `Python` 工具可用）；④ Git Bash 内多次嵌套 `powershell`/`pwsh -Command`（≥ 2 次）；⑤ 高频纯独立单条 `grep`/`rg`（≥ 2 次且 `Grep` 工具完全支持）。
+- **运行中纠偏与首条提示（`SESSION_TIPS`）**：系统提示词中包含固定的 Shell 与工具使用说明，覆盖多行短脚本合并、优先使用 `codegraph` CLI、项目相关文件落盘规范（临时文件写 `./temp/`、非临时文件写 `./permanent/`、文档写 `./docs/`，避免写入系统临时目录）以及 `detach: true` 规范。执行过程中，引擎还会对高置信度反模式向模型注入**非落库、每类独立 4 轮冷却**的临时 `<system-reminder>` 纠偏（同轮多命中合并为一条）：① 冗余前置 `cd`；② 前台 `sleep` / `for` 轮询等待；③ 高频独立内联 `python -c` / heredoc（≥ 2 次且 `Python` 工具可用）；④ Bash Shell 内多次包裹 `powershell`/`pwsh -Command`（≥ 2 次），或在已设置 `shell: "powershell"`/`"pwsh"` 时仍嵌套 `powershell -Command`（首次即触发，引导去掉外壳并改用 `Select-Object -First` 替代 `head`）；⑤ 高频纯独立单条 `grep`/`rg`（≥ 2 次且 `Grep` 工具完全支持）。
 - 开启[沙箱](./sandbox.md)后在隔离环境中运行；`dangerouslyDisableSandbox: true` 在沙箱外运行这一条命令。
 
 **后台 Agent 与空闲回收**：交互会话的 worker（执行任务的进程）空闲满 10 分钟才会回收。只要它启动的后台 Agent 仍在运行，就不会因主会话没有新消息而回收；最后一个 Agent 的监督进程结束后，重新计算完整的 10 分钟。无需定时发消息或调用 `TaskGet` 保活。这不阻止显式关闭或致命错误退出。

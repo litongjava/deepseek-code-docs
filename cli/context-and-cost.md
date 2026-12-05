@@ -29,7 +29,7 @@
 
 ## 空闲时压缩
 
-提供商只在一段时间内保留提示词缓存。缓存到期后，下一轮要按未命中缓存的价格重新发送整段历史。交互会话停在输入框时，dcl 会在缓存到期前压缩很长的对话，这样摘要请求仍能读取缓存。完成后显示压缩结果和一行说明：
+提供商只在一段时间内保留提示词缓存。缓存到期后，下一轮要按未命中缓存的价格重新发送整段历史。交互会话停在输入框时，dcl 会在缓存到期前于**后台**压缩很长的对话（不收走输入框，仅在状态栏显示 `Idle compacting…`），这样摘要请求仍能读取缓存，也不会阻塞继续输入。完成后在输入框上方显示 `Idle conversation compacted` 标题、压缩结果和一行说明：
 
 ```text
 ● Compacted while idle, before the prompt cache expired · turn off with "idleCompaction": false in ~/.deepseek-code/config/settings.json
@@ -37,12 +37,12 @@
 
 同时满足以下条件时才会压缩：
 
-- 当前上下文估算达到 20 万 tokens。可用环境变量 `DEEPSEEK_CODE_IDLE_COMPACT_MIN_TOKENS` 修改。
+- 当前上下文估算达到动态阈值：`clamp(context_window × 50%, 64K, 200K)`（例如 256K 窗口为 128K，1M 窗口封顶 200K；未配置窗口时默认 200K）。可用环境变量 `DEEPSEEK_CODE_IDLE_COMPACT_MIN_TOKENS` 显式覆盖。
 - 最近一次请求使用当前的模型和提供商，且用量中有缓存读取或写入。
 - 缓存即将到期。DeepSeek 按 1 小时计算，其他提供商按 5 分钟计算，从最近一次请求开始时计时。到期前约 1 分钟开始压缩，DeepSeek 为约 6 分钟。
 - 自动压缩没有用 `/autocompact off` 关闭。
 
-压缩时可以按 `Esc` 取消。此时输入的文字会留在输入框中，不会自动提交。取消或失败后，dcl 等到下一轮对话结束才会再次尝试。错过到期时间（例如电脑休眠）时不压缩，刚恢复、还没有提交过输入的会话也不压缩。
+后台压缩期间在输入框打字不会打断压缩，草稿会完整保留；如果压缩尚未完成而你按 `Enter` 提交了新消息，dcl 会立即取消后台压缩并丢弃未提交结果，优先用原上下文响应你的输入（同时续期提示词缓存）；如果提交前压缩已完成，则直接通知并使用压缩后的上下文。取消或失败后，dcl 等到下一轮对话结束才会再次尝试。错过到期时间（例如电脑休眠）时不压缩，刚恢复、还没有提交过输入的会话也不压缩。
 
 要关闭此功能，在数据目录的 `config/settings.json` 中设置 `"idleCompaction": false`，或在 `/config` 的 **Config** 页把 **Idle compaction** 改为 `off`。更改立即生效。
 
@@ -51,7 +51,7 @@
 在交互终端手动执行 `/compact` 后，或在历史记录中回看该压缩边界时，可以看到如下文字摘要：
 
 ```text
-───────────── Conversation compacted ─────────────
+------------- Conversation compacted -------------
   ⎿  The original transcript remains in /history.
      24 messages summarized;  context 298.4k → ~15.9k (2.1k summary) · took 31s
      Summary saved to:
