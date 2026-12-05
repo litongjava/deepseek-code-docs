@@ -2,6 +2,8 @@
 
 MCP（Model Context Protocol）服务给模型提供额外的工具和提示词，例如访问数据库、浏览器或公司内部系统。dcl 和 Claude Code 一样支持四种连接方式：本地进程（stdio）、Streamable HTTP、旧版 HTTP+SSE 和 WebSocket。
 
+需要复用 Codex 桌面安装包中的 JavaScript 运行时？见[接入本机 Codex Node REPL](./codex-node-repl.md)，含三平台安装、图片验收和可选的 Sky 说明。
+
 ## 添加服务
 
 本地进程：名称后面是启动命令和参数。
@@ -70,7 +72,7 @@ dcl mcp add --transport ws live wss://mcp.example.com/ws
 /permissions allow mcp__docs__search
 ```
 
-在[计划模式](./plan-mode.md)中，工具元数据的 `annotations.readOnlyHint` 默认是 `true`：没有提供该字段或提供布尔值 `true` 的工具可以调用；显式 `false` 或类型不正确时会被拒绝。该字段来自 MCP 服务的工具定义，调用参数中的同名字段不影响权限判断。显式 ask、deny 和工具禁用设置仍然有效。
+在[计划模式](./plan-mode.md)中，工具元数据的 `annotations.readOnlyHint` 默认是 `true`：没有提供该字段或提供布尔值 `true` 的工具可以调用；显式 `false` 或类型不正确时会被拒绝。该字段来自 MCP 服务的工具定义，调用参数中的同名字段不影响权限判断。显式 ask、deny 和工具禁用设置仍然有效。`node_repl` 是例外：dcl 不把该服务提供的任意 JS 当成只读操作，即使服务声明了 `readOnlyHint: true`。
 
 ### 终端中的调用摘要
 

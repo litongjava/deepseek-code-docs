@@ -112,6 +112,7 @@ export default defineConfig({
           { text: '! 命令模式', link: '/cli/shell-mode' },
           { text: '@ 引用文件', link: '/cli/file-mentions' },
           { text: '图片', link: '/cli/images' },
+          { text: '本地 OCR', link: '/cli/ocr' },
           { text: '生成和编辑图片', link: '/cli/image-generation' },
           { text: '# 写入项目说明', link: '/cli/memory-notes' },
           { text: '长期记忆', link: '/cli/memory' },
@@ -137,6 +138,7 @@ export default defineConfig({
           { text: '技能与插件面板', link: '/cli/skills' },
           { text: '提示词别名', link: '/cli/alias' },
           { text: 'MCP 服务', link: '/cli/mcp' },
+          { text: '接入本机 Codex Node REPL', link: '/cli/codex-node-repl' },
           { text: '联网搜索与深度研究', link: '/cli/web-search' }
         ] },
         { text: '自动化', items: [
