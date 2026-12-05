@@ -4,13 +4,37 @@ DeepSeek Code 内置 `feishu`（国内版 `open.feishu.cn`）与 `lark`（国际
 
 ## 1. 在飞书 / Lark 开放平台创建应用
 
-1. 打开 [飞书开放平台](https://open.feishu.cn/)（国际版为 [Lark Developer](https://open.larksuite.com/)），创建企业自建应用。
+## 1.1 在Lark 开放平台创建应用
+1. 打开 [Lark Developer](https://open.larksuite.com/),打开"Developer Console",点击"创建企业自建应用"。
+
+   ![Developer Console 应用列表](../assets/im/lark/bot/01.png)
+
 2. 在 **应用能力** 中启用 **机器人**。
 3. 在 **权限管理** 中开通以下权限并发布版本：
    - `im:message` / `im:message:send_as_bot`（收发消息）
    - `im:message.p2p_msg:readonly`（接收单聊消息）
    - `im:message.group_at_msg:readonly`（接收群聊 @ 机器人消息）
+
+   ![权限管理中开通消息收发权限](../assets/im/lark/bot/02.png)
+
 4. 记录应用的 **App ID**（`cli_...`）与 **App Secret**。
+
+   ![凭证与基础信息中的 App ID 与 App Secret](../assets/im/lark/bot/03.png)
+
+5. 点击"创建版本"
+
+   ![版本管理与发布：填写版本号与更新说明](../assets/im/lark/bot/04.png)
+
+6. 点击"申请线上发布"
+
+   ![确认提交发布申请](../assets/im/lark/bot/05.png)
+
+7. 在 **事件与回调** 中选择 **使用长连接接收事件**，保存后可点击 **验证** 检查连接状态。
+
+   ![事件与回调：使用长连接接收事件](../assets/im/lark/bot/06.png)
+
+## 1.2 在飞书开放平台创建应用
+1. 打开 [飞书开放平台](https://open.feishu.cn/)
 
 ## 2. 配置账号
 
