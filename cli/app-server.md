@@ -2,7 +2,7 @@
 
 `dcl app-server` 在标准输入输出上提供与 `codex app-server` 兼容的 JSON-RPC 协议。为 Codex 编写的客户端只要把启动的程序从 `codex` 换成 `dcl`，就能以 dcl 为后端：新建和恢复线程、发送消息、实时查看回复和工具调用、审批、中断，以及浏览已有会话。
 
-例如 ds-harness-remote 的 CodeX 后端会执行 `<程序> app-server`，把它的 codex 命令配置为 `dcl` 即可，Remote 端不需要改动。
+例如 ds-harness-remote 的 CodeX 后端会执行 `<程序> app-server`，把它的 codex 命令配置为 `dcl` 即可，Remote 端不需要改动。从安装到在手机上使用的完整步骤见[用手机远程使用 dcl](./remote-phone.md)。
 
 每个线程的回合由一个无头 dcl 进程执行，使用的引擎、工具、权限规则和会话存储与终端里的 dcl、Desktop 相同。这个进程在回合之间保留，MCP 服务器等只在第一个回合启动一次；切换模型、思考强度、权限模式或目录时换一个新进程，空闲 10 分钟后关闭。一个线程就是一个 dcl 会话，在 `dcl --resume` 和 Desktop 中同样可见。
 

@@ -57,6 +57,7 @@ dcl -p "总结 README" < /dev/null           # 一次性任务
 | 定时执行、反复检查 | [定时任务与循环](./scheduling.md) |
 | 团队共享记忆 | [团队同步](./team-sync.md) |
 | 从另一台设备继续会话 | [远程控制](./remote-control.md) |
+| 在手机上给电脑上的 dcl 派活 | [用手机远程使用 dcl（ds-harness-remote）](./remote-phone.md) |
 | 通过微信、飞书、Lark、钉钉、Telegram 及 `dsh-im` 遥控会话 | [IM 渠道接入与测试](./im.md) |
 | 会话之间互发消息 | [会话消息](./session-messages.md) |
 | 会话、Worker 与进程/PID 关系 | [会话 Worker 与进程模型](./session-worker-and-processes.md) |

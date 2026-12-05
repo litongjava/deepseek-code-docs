@@ -162,6 +162,7 @@ export default defineConfig({
         { text: '协作', items: [
           { text: '团队同步', link: '/cli/team-sync' },
           { text: '远程控制', link: '/cli/remote-control' },
+          { text: '用手机远程使用 dcl', link: '/cli/remote-phone' },
           { text: 'Windows 远程开发 macOS', link: '/cli/windows-macos-development' },
           { text: '会话消息', link: '/cli/session-messages' },
           { text: '本地协调与运行中的会话', link: '/cli/local-coordination' },
