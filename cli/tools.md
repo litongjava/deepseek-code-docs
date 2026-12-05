@@ -51,7 +51,7 @@ Git 操作（如 `git status`、`git diff`、`git log`、`git add`、`git commit
 
 ## 几个需要知道的行为
 
-**Read**：读取文本时带行号返回，默认最多 2000 行，可以用 `offset`、`limit` 读取一部分；除单文件 `file_path` 外，也支持传入 `files` 数组（最多 20 个文本文件，每项可独立指定 `offset`、`limit`、`allow_large`、`raw`，总输出受 256 KiB 上限约束）在一次调用中读取多个文件。图片作为图片交给当前模型（需单文件 `file_path` 读取；若模型处于本地 OCR 模式则在请求边界自动转文字）。PDF 用 `pages` 按页读取：纯文字层页直接提取（零 OCR 开销），扫描页自动走本地 PDFium + PP-OCRv6 识别（标注 `(OCR)` 并按页缓存，超出单批上限的页标注 `(OCR deferred)`），同时允许只读访问上传目录 `<data>/uploads/*.pdf`，详见[本地 OCR](./ocr.md)；`pages` 留空、仅含空白或为 `null` 时视为未指定，读取 Markdown 等文本请省略页码并使用 `offset`、`limit`；`.ipynb` 按单元格显示。
+**Read**：读取文本时带行号返回，默认最多 2000 行，可以用 `offset`、`limit` 读取一部分；除单文件 `file_path` 外，也支持传入 `files` 数组（最多 20 个文本文件，每项可独立指定 `offset`、`limit`、`allow_large`、`raw`，总输出受 256 KiB 上限约束）在一次调用中读取多个文件。图片作为图片交给当前模型（需单文件 `file_path` 读取；若模型处于本地 OCR 模式则在请求边界自动转文字）。为节省上下文，发送时长边超过 1568 像素的图片会缩小到这个尺寸（服务端本来也会这样缩小），每个请求只带最近 3 张工具图片，更早的换成一行提示，需要时重新读取即可；会话历史里保存的仍是原图。PDF 用 `pages` 按页读取：纯文字层页直接提取（零 OCR 开销），扫描页自动走本地 PDFium + PP-OCRv6 识别（标注 `(OCR)` 并按页缓存，超出单批上限的页标注 `(OCR deferred)`），同时允许只读访问上传目录 `<data>/uploads/*.pdf`，详见[本地 OCR](./ocr.md)；`pages` 留空、仅含空白或为 `null` 时视为未指定，读取 Markdown 等文本请省略页码并使用 `offset`、`limit`；`.ipynb` 按单元格显示。
 
 **Edit、Write 与 ApplyPatch**：修改、删除或移动已有文件（以及覆盖已有目标）前必须有读取记录；`Read`（含多文件读取）和经过核对的 CodeGraph 源码响应均可建立记录。文件在读取后被改过时会拒绝（返回 `File has been modified since read`，需重读后再试），见[修改前必须先读取](./tool-calls.md#修改前必须先读取)。`Edit` 同时支持单处替换（`old_string`/`new_string`）与同文件原子多处替换（`edits` 数组）；`ApplyPatch` 支持跨文件补丁及敏感路径确认审批，并在计划模式下支持直接修改当前会话的计划文档。
 
