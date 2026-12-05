@@ -146,6 +146,7 @@ export default defineConfig({
           { text: '结构化输出', link: '/cli/structured-output' },
           { text: 'SDK 与 stream-json 协议', link: '/cli/sdk' },
           { text: 'ACP 服务（dcl acp）', link: '/cli/acp' },
+          { text: 'Codex 协议服务（dcl app-server）', link: '/cli/app-server' },
           { text: '工作流', link: '/cli/workflows' },
           { text: '定时任务与循环', link: '/cli/scheduling' }
         ] },
