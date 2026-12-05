@@ -27,7 +27,7 @@ dcl app-server
 - `project/list`、`project/create`：列出 dcl 项目的目录，以及已有会话所在、不属于任何项目的目录。新建项目会在 dcl 中创建同名项目并信任该目录，同一目录重复创建会返回已有的项目。
 - `thread/start`、`thread/resume`、`thread/fork`：新建、恢复或复制线程。新线程在第一个回合时才写入会话存储，在此之前读取会得到空的回合列表。
 - `thread/list`：按更新时间列出会话，支持 `cwd`、`archived`、`searchTerm`（按标题）、排序和分页。
-- `thread/read`、`thread/turns/list`：读取线程和保存的回合。每条用户消息开始一个回合，回合 ID 是该用户消息的 ID。正在运行的回合使用实时的回合 ID。
+- `thread/read`、`thread/turns/list`：读取线程和保存的回合。每条用户消息开始一个回合，回合 ID 是该用户消息的 ID。正在运行的回合使用实时的回合 ID。回放的思考和工具输出每条最多约 8 KiB，超出时保留开头和结尾并注明省略的字数；会话里保存的完整内容不变。
 - `thread/name/set`、`thread/archive`、`thread/unarchive`、`thread/unsubscribe`、`thread/settings/update`。
 - `turn/start`：开始一个回合，立即返回回合 ID，输出通过通知推送。输入支持文本、图片 URL（含 data URL）、本地图片和文件提及。
 - `turn/steer`：向正在运行的回合追加消息。
