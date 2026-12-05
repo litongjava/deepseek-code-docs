@@ -45,3 +45,39 @@ export DCD_AUTH_TOKEN=my-secret-token
 cd dsh-im
 node --test test/deepseek-code-api-proxy.test.mjs
 ```
+
+## 5. 实测：QQ 渠道（手机 QQ 扫码）
+
+`dsh-im` 默认作为 DSH 插件运行。若只想把某个渠道接到 `dcd-server`，可以使用独立启动器 `bin/dsh-im-qq-standalone.mjs`，它扫码获取 QQ 机器人凭据后，把 QQ 消息转发给 deepseek-code。
+
+```bash
+# 1. 启动 dcd-server（只开 API 即可），并读取访问令牌
+dcd-server --port 30085 --no-web
+cat ~/.deepseek-code/state/server-token
+
+# 2. 在 dsh-im 仓库安装依赖并启动 QQ 渠道
+cd dsh-im
+npm ci
+node bin/dsh-im-qq-standalone.mjs \
+  --token "$(cat ~/.deepseek-code/state/server-token)" \
+  --workspace /path/to/project
+```
+
+- 首次运行会在终端打印二维码，用**手机 QQ 扫码**即可创建并绑定机器人；凭据保存在 `~/.dsh-im-standalone/qq-credentials.json`，之后无需再扫码。加 `--reset` 可重新绑定。
+- 日志出现 `QQ runtime ready: true` 后，在手机 QQ 里给机器人发消息，回复来自 deepseek-code。
+- `--workspace` 指定会话所属的项目目录；若 deepseek-code 里还没有对应项目，适配器会自动创建。
+
+### 适配器与 dcd-server 的 API 约定
+
+| 操作 | 接口 |
+| --- | --- |
+| 列出 / 创建项目 | `GET/POST /api/projects`（创建时目录通过 `folders: [path]` 传入） |
+| 创建会话 | `POST /api/projects/{id}/conversations` |
+| 发送消息 | `POST /api/chat`（SSE；`model` 必填） |
+
+Code 模式的会话必须属于某个项目，直接 `POST /api/conversations` 创建的会话在发送消息时会返回 `Select a project before sending messages in Code mode`，`dsh-im` 会显示为 `INTERNAL_UNKNOWN`。排查时设置 `DSH_IM_DEBUG=1` 可打印适配器收到的事件流。
+
+## 6. 排障
+
+- 用 `curl` 访问本机 `dcd-server` 时，如果环境配置了 `http_proxy`，请求会被代理转走而卡住，需加 `--noproxy '*'`（Node 的 `fetch` 不受影响）。
+- QQ 渠道的自动化测试：`cd dsh-im && npm ci && node --test test/channels/qq/*.test.mjs`。
