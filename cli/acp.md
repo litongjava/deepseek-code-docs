@@ -2,7 +2,7 @@
 
 `dcl acp` 在标准输入输出上提供 [Agent Client Protocol](https://agentclientprotocol.com)（ACP）服务。支持 ACP 的编辑器和远程客户端（例如 Zed、ds-harness-remote）可以把 dcl 当作后端：新建会话、发送提示词、实时查看回复和工具调用、审批工具、中断，以及浏览和恢复已有会话。
 
-每次提示词都由一个无头 dcl 回合执行，使用的引擎、工具、权限规则和会话存储与终端里的 dcl、Desktop 完全相同。ACP 里创建的会话在 `dcl --resume` 和 Desktop 中同样可见，反过来也一样。
+每个会话的提示词由一个无头 dcl 进程执行，使用的引擎、工具、权限规则和会话存储与终端里的 dcl、Desktop 完全相同。这个进程在提示词之间保留，MCP 服务器等只启动一次；切换模型时换一个新进程，空闲 10 分钟后关闭。ACP 里创建的会话在 `dcl --resume` 和 Desktop 中同样可见，反过来也一样。
 
 ## 启动
 

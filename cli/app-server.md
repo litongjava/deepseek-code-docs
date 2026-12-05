@@ -4,7 +4,7 @@
 
 例如 ds-harness-remote 的 CodeX 后端会执行 `<程序> app-server`，把它的 codex 命令配置为 `dcl` 即可，Remote 端不需要改动。
 
-每个回合都由一个无头 dcl 回合执行，使用的引擎、工具、权限规则和会话存储与终端里的 dcl、Desktop 相同。一个线程就是一个 dcl 会话，在 `dcl --resume` 和 Desktop 中同样可见。
+每个线程的回合由一个无头 dcl 进程执行，使用的引擎、工具、权限规则和会话存储与终端里的 dcl、Desktop 相同。这个进程在回合之间保留，MCP 服务器等只在第一个回合启动一次；切换模型、思考强度、权限模式或目录时换一个新进程，空闲 10 分钟后关闭。一个线程就是一个 dcl 会话，在 `dcl --resume` 和 Desktop 中同样可见。
 
 需要标准 ACP 的编辑器请使用 [ACP 服务](./acp.md)。
 
@@ -24,14 +24,14 @@ dcl app-server
 - `initialize`，以及随后的 `initialized` 通知。
 - `account/read`：不需要 OpenAI 登录，返回 `requiresOpenaiAuth: false`。模型凭据来自 dcl 自己的 provider 配置。
 - `model/list`：所有已启用 provider 中已启用的文本模型，ID 形如 `provider::model`。`isDefault` 标出 dcl 的默认模型。
-- `project/list`、`project/create`：列出 dcl 项目的目录，以及已有会话所在、不属于任何项目的目录。新建项目会在 dcl 中创建同名项目，同一目录重复创建会返回已有的项目。
+- `project/list`、`project/create`：列出 dcl 项目的目录，以及已有会话所在、不属于任何项目的目录。新建项目会在 dcl 中创建同名项目并信任该目录，同一目录重复创建会返回已有的项目。
 - `thread/start`、`thread/resume`、`thread/fork`：新建、恢复或复制线程。新线程在第一个回合时才写入会话存储，在此之前读取会得到空的回合列表。
 - `thread/list`：按更新时间列出会话，支持 `cwd`、`archived`、`searchTerm`（按标题）、排序和分页。
 - `thread/read`、`thread/turns/list`：读取线程和保存的回合。每条用户消息开始一个回合，回合 ID 是该用户消息的 ID。正在运行的回合使用实时的回合 ID。
 - `thread/name/set`、`thread/archive`、`thread/unarchive`、`thread/unsubscribe`、`thread/settings/update`。
 - `turn/start`：开始一个回合，立即返回回合 ID，输出通过通知推送。输入支持文本、图片 URL（含 data URL）、本地图片和文件提及。
 - `turn/steer`：向正在运行的回合追加消息。
-- `turn/interrupt`：中断正在运行的回合。该回合记为已中断，线程随后可以继续使用。
+- `turn/interrupt`：中断正在运行的回合。该回合记为已中断，用户消息保留在其中，线程随后可以继续使用。
 
 ## 回合中的通知
 
