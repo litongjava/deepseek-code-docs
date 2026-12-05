@@ -1,53 +1,64 @@
-# ACP 服务端（`dcl acp`）
+# ACP 服务（dcl acp）
 
-`dcl acp` 通过标准输入/输出（stdio）提供 **Agent Client Protocol（ACP）** 的 JSON-RPC 2.0 服务端，供支持 ACP 的编辑器（如 Zed）或远程客户端（如 `ds-harness-remote`）接入 DeepSeek Code。
+`dcl acp` 在标准输入输出上提供 [Agent Client Protocol](https://agentclientprotocol.com)（ACP）服务。支持 ACP 的编辑器和远程客户端（例如 Zed、ds-harness-remote）可以把 dcl 当作后端：新建会话、发送提示词、实时查看回复和工具调用、审批工具、中断，以及浏览和恢复已有会话。
 
-## 工作方式
+每次提示词都由一个无头 dcl 回合执行，使用的引擎、工具、权限规则和会话存储与终端里的 dcl、Desktop 完全相同。ACP 里创建的会话在 `dcl --resume` 和 Desktop 中同样可见，反过来也一样。
 
-每个 `session/prompt` 请求会在当前工作目录下运行一轮无头 `dcl` SDK 回合（`dcl -p --input-format stream-json --output-format stream-json --permission-prompt-tool stdio`），与 `dcl` 和桌面端共享引擎、工具、权限策略和持久化会话：
-
-- 首轮使用 `--session-id <id>` 创建持久化会话；
-- 后续轮次使用 `--resume <id>` 续接上下文。
-
-## 当前支持的方法与事件
-
-| 方向 | 方法 / 更新类型 | 说明 |
-| --- | --- | --- |
-| Client → Agent | `initialize` | 协议版本协商与能力声明（`protocolVersion: 1`） |
-| Client → Agent | `authenticate` | 空操作返回成功 |
-| Client → Agent | `session/new` | 在指定绝对目录 `cwd` 创建新会话（需目录已存在） |
-| Client → Agent | `session/prompt` | 发送文本、`resource_link` 或内嵌 `resource` 上下文 |
-| Client → Agent | `session/cancel` | 中断当前运行中的回合 |
-| Client → Agent | `session/set_model` | 为当前会话指定模型（如 `deepseek::deepseek-flash`） |
-| Agent → Client | `session/update` | 流式推送 `agent_message_chunk`、`agent_thought_chunk`、`tool_call`、`tool_call_update` |
-| Agent → Client | `session/request_permission` | 单次工具审批（`allow_once` / `reject_once`） |
-
-## 环境变量
-
-- `DCL_ACP_MODEL`：可选，新会话的默认模型（例如 `deepseek::deepseek-flash`）。
-
-## 冒烟测试
-
-仓库内置最小 ACP 客户端脚本 `scripts/acp_smoke.py`，可验证多轮对话、工具调用与权限审批：
+## 启动
 
 ```bash
-cd deepseek-code
-cargo build --release --bin dcl
-
-# 默认自动批准工具审批
-DCL_ACP_MODEL=deepseek::deepseek-flash python3 -u scripts/acp_smoke.py \
-  target/release/dcl /tmp/acpt \
-  "用Bash工具执行 echo hi，然后简短回复" \
-  "我上一条让你执行了什么命令？一句话回答"
-
-# 验证拒绝工具审批
-ACP_REJECT=1 DCL_ACP_MODEL=deepseek::deepseek-flash python3 -u scripts/acp_smoke.py \
-  target/release/dcl /tmp/acpt \
-  "用Bash工具执行 echo hi"
+dcl acp
 ```
 
-## 待完善项
+客户端负责启动这个进程并通过 JSON-RPC 2.0（每行一条消息）与它通信，一般不需要手动运行。常用的启动参数放在 `acp` 之前：
 
-- `session/list` 与 `session/load`（历史会话发现与回放，供 `ds-harness-remote` 等客户端加载已有会话）；
-- 模型列表返回（供客户端选择模型）；
-- `ds-harness-remote` Host 插件侧注册 `deepseek-code` ACP 后端。
+- `--data-dir <目录>`：使用指定的数据目录，默认与 dcl 相同（`DEEPSEEK_CODE_DATA_DIR` 或 `~/.deepseek-code`）。
+- `--permission-mode <模式>`：每个回合使用的权限模式，例如 `ask` 让每次需要确认的工具都经客户端审批。不传时沿用 dcl 的默认值。
+
+```bash
+dcl --permission-mode ask acp
+```
+
+环境变量 `DCL_ACP_MODEL` 可以为新会话指定初始模型（`provider::model` 或模型 ID）。
+
+## 支持的方法
+
+- `initialize`：声明支持加载会话（`loadSession`）和会话列表（`sessionCapabilities.list`）。提示词接受文本、文件链接（`resource_link`）和嵌入的文本资源。
+- `session/new`：在已存在的绝对目录中新建会话。第一次发送提示词时创建会话记录。
+- `session/prompt`：执行一个回合，结束时返回 `stopReason`（`end_turn`、`max_tokens` 或 `cancelled`）。
+- `session/cancel`：中断正在执行的回合。该回合在会话中记为已取消，会话随后可以继续使用。
+- `session/list`：按更新时间从新到旧列出会话，可用 `cwd` 只列某个目录的会话，每页 100 条，用返回的 `nextCursor` 继续读取。已归档的会话不列出。
+- `session/load`：恢复已有会话。先用 `session/update` 回放保存的对话，再返回响应。回放的工具调用 ID 与实时回合中的相同，客户端可以据此去重。
+- `session/set_model`：为之后的回合切换模型。
+
+回合中的输出通过 `session/update` 推送：
+
+- `agent_message_chunk`：回复正文。
+- `agent_thought_chunk`：思考内容。
+- `tool_call` 与 `tool_call_update`：工具调用、执行结果和状态。Bash 的结果显示为终端输出。
+- `user_message_chunk`：仅在加载会话回放历史时出现。
+
+## 模型
+
+`session/new` 和 `session/load` 的响应带有 `models`：
+
+- `availableModels`：所有已启用 provider 中已启用的文本模型，ID 形如 `provider::model`。
+- `currentModelId`：新会话为 dcl 的默认模型（`/model` 保存的默认值，或默认 provider 的第一个模型）；加载的会话为它上次使用的模型。
+
+用 `session/set_model` 传入列表中的 ID 即可切换，切换对之后的回合生效。
+
+## 工具审批
+
+需要确认的工具调用会以 `session/request_permission` 发给客户端，选项为单次允许（`allow_once`）和单次拒绝（`reject_once`）。拒绝的工具不会执行，模型会收到拒绝结果并继续回复。审批等待期间发送 `session/cancel` 会中断该回合，工具不会执行。
+
+哪些工具需要确认，取决于权限模式和[权限规则](./permissions.md)，与终端中的 dcl 一致。
+
+## 快速验证
+
+仓库中的 `scripts/acp_smoke.py` 是一个最小 ACP 客户端，可以在本机检查整条链路：
+
+```bash
+python3 -u scripts/acp_smoke.py dcl ~/my-project "用Bash工具执行 echo hi" "上一条执行了什么？"
+```
+
+脚本依次发送每条提示词并自动允许审批，然后列出该目录的会话，重启 `dcl acp` 并加载会话，打印回放的历史。设置 `ACP_REJECT=1` 改为拒绝审批；设置 `ACP_CANCEL=6` 会在最后一条提示词发出 6 秒后取消它。
