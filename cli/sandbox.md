@@ -5,7 +5,7 @@
 | 平台 | 实现 |
 |---|---|
 | Linux | bubblewrap（`bwrap`），需要先安装，例如 `apt install bubblewrap` |
-| macOS | 系统自带的 `sandbox-exec`（尚未在 macOS 上实测） |
+| macOS | 系统自带的 `sandbox-exec` |
 | Windows | 不支持；开启后 Bash 和 Python 调用都会报错，需要把 `sandbox.enabled` 设回 `false` |
 
 ## 开启
