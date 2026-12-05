@@ -12,6 +12,17 @@
 
 按平台要求取得凭据。不要互换平台 Webhook，也不要把“微信”入口理解为支持所有个人微信接入方式。
 
+## 各平台接入文档
+
+桌面面板与命令行共用同一套 IM 渠道实现。各平台的凭据申请、登录与测试步骤参见：
+
+- [IM 渠道接入与测试指南](../../cli/im.md)：内置渠道与 `dsh-im` 的整体说明。
+- [接入 Telegram](../../cli/im-telegram.md)
+- [接入飞书与 Lark](../../cli/im-feishu-lark.md)
+- [接入微信（WeChat iLink）](../../cli/im-wechat.md)
+- [接入钉钉（DingTalk）](../../cli/im-dingtalk.md)
+- [通过 `dsh-im` 扩展全量 14 渠道](../../cli/im-dsh-im.md)
+
 ## 验证顺序
 
 1. 选择平台并补齐字段。
