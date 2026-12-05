@@ -49,7 +49,7 @@ dcl --permission-mode ask acp
 
 ## 工具审批
 
-需要确认的工具调用会以 `session/request_permission` 发给客户端，选项为单次允许（`allow_once`）和单次拒绝（`reject_once`）。拒绝的工具不会执行，模型会收到拒绝结果并继续回复。审批等待期间发送 `session/cancel` 会中断该回合，工具不会执行。
+需要确认的工具调用会以 `session/request_permission` 发给客户端，选项为单次允许（`allow_once`）、本会话允许（`allow_always`，规则与 [Codex 协议服务的 `acceptForSession`](./app-server.md#审批) 相同，只对当前会话生效）和单次拒绝（`reject_once`）。拒绝的工具不会执行，模型会收到拒绝结果并继续回复。审批等待期间发送 `session/cancel` 会中断该回合，工具不会执行。
 
 哪些工具需要确认，取决于权限模式和[权限规则](./permissions.md)，与终端中的 dcl 一致。
 

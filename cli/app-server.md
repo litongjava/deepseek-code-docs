@@ -52,9 +52,17 @@ dcl 的输出按以下方式转换为 Codex 条目：
 客户端设置的审批策略按以下方式对应 dcl 的权限模式：
 
 - `never`：使用 dcl 的 `bypass` 权限模式，工具不经确认直接执行，`workspace-write` 不额外限制写入目录。只读沙箱（`read-only`）配合 `never` 时，需要确认的工具会被拒绝。
-- 其他策略（例如 `on-request`）：需要确认的工具会发给客户端审批。哪些工具需要确认，取决于 dcl 的[权限规则](./permissions.md)。
+- `on-request`（Codex 的默认策略），或客户端没有设置策略：使用 dcl 的 [`auto` 权限模式](./auto-mode.md)。普通的读写文件和命令直接执行，危险命令、受保护路径、本地/内网地址等仍发给客户端审批。没有配置自动模式分类器时，访问未预先放行的公网网站也会发给客户端审批。
+- 其他策略（例如 `untrusted`）：使用 `ask` 权限模式，需要确认的工具都会发给客户端审批。哪些工具需要确认，取决于 dcl 的[权限规则](./permissions.md)。
 
-文件工具的审批请求为 `item/fileChange/requestApproval`，其他工具为 `item/commandExecution/requestApproval`。客户端回复 `accept` 或 `acceptForSession` 时允许执行。回复 `decline` 时拒绝，条目状态为 `declined`。回复 `cancel` 时拒绝并中断回合。审批结束或回合先结束时，服务会发送 `serverRequest/resolved`。
+文件工具的审批请求为 `item/fileChange/requestApproval`，其他工具为 `item/commandExecution/requestApproval`。客户端回复 `accept` 时只允许这一次。回复 `acceptForSession` 时允许这一次，并在本会话剩余时间内不再询问同类调用：
+
+- `WebFetch`：同一个网站；
+- `Bash`：完全相同的简单命令。含有管道、重定向、`;`、`&&`、`$`、括号或换行的命令只允许这一次，因为 dcl 的命令规则不匹配这类命令；含有 `*` 或 `\` 的命令也只允许这一次，因为它们在规则中有通配和转义含义；
+- `Python` 和文件修改（`Write`、`Edit`、`MultiEdit`、`NotebookEdit`、`ApplyPatch`）：只允许这一次。对文件工具整体放行会连带放行受保护路径（`.git`、shell 配置文件等）的修改，所以不这样做；在 `auto` 模式下普通文件修改本来就不需要确认；
+- 其他工具（例如 MCP 工具）：同一个工具。
+
+这些规则只对当前会话生效，不写入设置文件。回复 `decline` 时拒绝，条目状态为 `declined`。回复 `cancel` 时拒绝并中断回合。审批结束或回合先结束时，服务会发送 `serverRequest/resolved`。
 
 ## 快速验证
 
