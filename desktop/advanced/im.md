@@ -18,7 +18,8 @@
 
 - [IM 渠道接入与测试指南](../../cli/im.md)：内置渠道与 `dsh-im` 的整体说明。
 - [接入 Telegram](../../cli/im-telegram.md)
-- [接入飞书与 Lark](../../cli/im-feishu-lark.md)
+- [接入飞书（Feishu）](../../cli/im-feishu.md)
+- [接入 Lark](../../cli/im-lark.md)
 - [接入微信（WeChat iLink）](../../cli/im-wechat.md)
 - [接入钉钉（DingTalk）](../../cli/im-dingtalk.md)
 - [通过 `dsh-im` 扩展全量 14 渠道](../../cli/im-dsh-im.md)

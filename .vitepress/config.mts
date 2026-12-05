@@ -151,7 +151,8 @@ export default defineConfig({
         { text: 'IM 集成', items: [
           { text: 'IM 集成概览与命令参考', link: '/cli/im' },
           { text: '接入微信（WeChat iLink）', link: '/cli/im-wechat' },
-          { text: '接入飞书与 Lark', link: '/cli/im-feishu-lark' },
+          { text: '接入飞书（Feishu）', link: '/cli/im-feishu' },
+          { text: '接入 Lark', link: '/cli/im-lark' },
           { text: '接入钉钉（DingTalk）', link: '/cli/im-dingtalk' },
           { text: '接入 Telegram', link: '/cli/im-telegram' },
           { text: '通过 dsh-im 扩展全量 14 渠道', link: '/cli/im-dsh-im' }

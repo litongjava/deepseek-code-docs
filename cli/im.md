@@ -93,7 +93,7 @@ dcl im run --workspace /path/to/your/project --model deepseek-chat
 
 ## 4. 配置其他内置渠道（飞书 / Lark / 钉钉 / Telegram）
 
-所有内置渠道共用同一套 `dcl im login` 与 `dcl im run` 命令：
+国内飞书和国际 Lark 使用不同的开放平台与凭证。配置权限、订阅事件和验证私聊的步骤分别见[接入飞书](./im-feishu.md)和[接入 Lark](./im-lark.md)。所有内置渠道共用同一套 `dcl im login` 与 `dcl im run` 命令：
 
 ```bash
 # 飞书（open.feishu.cn）
