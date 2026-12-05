@@ -148,6 +148,14 @@ export default defineConfig({
           { text: '工作流', link: '/cli/workflows' },
           { text: '定时任务与循环', link: '/cli/scheduling' }
         ] },
+        { text: 'IM 集成', items: [
+          { text: 'IM 集成概览与命令参考', link: '/cli/im' },
+          { text: '接入微信（WeChat iLink）', link: '/cli/im-wechat' },
+          { text: '接入飞书与 Lark', link: '/cli/im-feishu-lark' },
+          { text: '接入钉钉（DingTalk）', link: '/cli/im-dingtalk' },
+          { text: '接入 Telegram', link: '/cli/im-telegram' },
+          { text: '通过 dsh-im 扩展全量 14 渠道', link: '/cli/im-dsh-im' }
+        ] },
         { text: '协作', items: [
           { text: '团队同步', link: '/cli/team-sync' },
           { text: '远程控制', link: '/cli/remote-control' },
