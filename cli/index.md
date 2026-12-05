@@ -57,6 +57,7 @@ dcl -p "总结 README" < /dev/null           # 一次性任务
 | 定时执行、反复检查 | [定时任务与循环](./scheduling.md) |
 | 团队共享记忆 | [团队同步](./team-sync.md) |
 | 从另一台设备继续会话 | [远程控制](./remote-control.md) |
+| 通过微信、飞书、Lark、钉钉、Telegram 及 `dsh-im` 遥控会话 | [IM 渠道接入与测试](./im.md) |
 | 会话之间互发消息 | [会话消息](./session-messages.md) |
 | 会话、Worker 与进程/PID 关系 | [会话 Worker 与进程模型](./session-worker-and-processes.md) |
 | 一个会话带多个子代理 | [代理团队](./agent-teams.md) |
@@ -76,6 +77,7 @@ dcl -p "总结 README" < /dev/null           # 一次性任务
 | `dcl sessions live` | 查看本机已登记的 CLI 会话和 Worker，见[本地协调](./local-coordination.md) |
 | `dcl sessions shutdown-worker <ID>` | 停止指定会话的空闲持久 Worker，见[会话 Worker 与进程模型](./session-worker-and-processes.md) |
 | `dcl lsp` | 查看语言服务器状态 |
+| `dcl im` / `dcl im login wechat` / `dcl im run` | 管理并运行内置 IM 渠道（微信/飞书/Lark/钉钉/Telegram），见[IM 渠道接入与测试](./im.md) |
 | `dcl mode` | 打开模式管理面板（`list` / `use <ID>` / `delete <ID>`） |
 | `dcl --help` | 查看全部参数 |
 
