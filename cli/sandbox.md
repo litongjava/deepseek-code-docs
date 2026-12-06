@@ -8,7 +8,7 @@
 | macOS | 系统自带的 `sandbox-exec` |
 | Windows | 暂不支持 |
 
-Linux 上，命令还运行在独立的用户命名空间和新的会话中，不能向调用者的终端注入输入。另有 seccomp 过滤器拒绝 `ptrace`、`process_vm_readv`/`process_vm_writev` 和 `io_uring`（返回 `EPERM`，不终止进程），因此沙箱内 `strace`、`gdb` 等调试器不能附加进程。断网时只能创建 Unix 和 netlink 套接字；按域名过滤网络时，命令不能新建 Unix 套接字（`socketpair` 仍可用），只能经代理联网。`bwrap` 以 setuid 方式安装（不支持非特权用户命名空间的系统）时，不安装 seccomp 过滤器，其余隔离照常。
+Linux 上，命令还运行在独立的用户命名空间中。另有 seccomp 过滤器拒绝 `ptrace`、`process_vm_readv`/`process_vm_writev`、`io_uring`，以及向终端注入输入的 `TIOCSTI`/`TIOCLINUX`（返回 `EPERM`，不终止进程），因此沙箱内 `strace`、`gdb` 等调试器不能附加进程。断网时只能创建 Unix 和 netlink 套接字；按域名过滤网络时，命令不能新建 Unix 套接字（`socketpair` 仍可用），只能经代理联网。`bwrap` 以 setuid 方式安装（不支持非特权用户命名空间的系统）时，不安装 seccomp 过滤器，其余隔离照常。
 
 ## 模式
 
