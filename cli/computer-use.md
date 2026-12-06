@@ -1,95 +1,100 @@
-# 桌面操作 computer_use
+# 桌面操作（Computer Use & Computer Control）
 
-`computer_use` 是模型调用的内置桌面工具，可以移动鼠标、点击、输入文字、按键、滚动、等待和截图。它操作当前桌面与焦点窗口；下面的 JSON 是工具调用参数，不是终端命令。
+DeepSeek Code 内置两套按需加载（`on-demand`）的桌面自动化工具，默认不占用普通编码会话上下文，模型通过 `ToolLoad` 按需加载并遵循统一权限审批：
 
-## 支持的操作
+| 工具名 | 引擎 | 特点与适用场景 |
+| --- | --- | --- |
+| **`cua_js` / `cua_js_reset`（推荐）** | `crates/computer-use` + `crates/toolscript` | 纯 Rust 跨平台 **Accessibility 优先、非抢占式** 桌面自动化，内嵌 QuickJS 持久 REPL 编排多步操作，支持**独立后台桌面**与**组合键**。 |
+| **`computer_control`（旧版保留）** | `crates/computer-control` | 基于全局坐标键鼠输入与全屏截图的传统桌面控制，适合明确需要全局屏幕级输入时使用。 |
 
-每次调用执行一个动作，`action_type` 必填，名称区分大小写。
+---
+
+## 1. 推荐方式：`cua_js`（Accessibility + QuickJS 持久 REPL）
+
+模型加载 `ToolLoad({"names": ["cua_js", "cua_js_reset"]})` 后，可在持久 QuickJS 会话中执行异步 JS；顶层 `var` 变量与 Accessibility `element_index` 快照会跨轮保留，直到调用 `cua_js_reset`。
+
+### 常用 API
+
+- **应用与窗口**：`cua.listApps()`、`cua.listWindows(app)`、`var app = await cua.getApp(name)`
+- **选择性观测**：
+  - `await app.getAXState()`：仅读取 Accessibility 控件树（快、无截图开销）
+  - `await app.getScreenshot()`：抓取窗口截图并自动作为图片块附带给模型
+- **控件与键鼠操作**：
+  - `await app.click(elementIndex | [x, y])`
+  - `await app.setValue(elementIndex, text)`（写后自动回读校验）
+  - `await app.typeText(text)`（支持中文与 Unicode 文本）
+  - `await app.pressKey(key)`（支持单键与**组合键**，如 `Enter`、`Tab`、`Escape`、`F1`–`F12`、`Ctrl+S`、`Ctrl+Shift+Z`、`Alt+F4`、`Win+R`、`Cmd+C`、`Ctrl++`）
+  - `await app.scroll(direction, opts)`、`await app.drag(fromX, fromY, toX, toY)`
+  - `await app.waitForSettledState({ settleMs: 150 })`
+- **独立后台桌面（不打扰主桌面）**：
+  - `await cua.createDesktop()`：在 Windows 通过 `CreateDesktopW` 创建隔离后台桌面（macOS 通过 `CGVirtualDisplay` 创建虚拟显示器）
+  - `await cua.launchInDesktop('mspaint.exe')`：直接在独立后台桌面拉起应用
+  - `await cua.closeDesktop({ terminateProcesses: true })`：关闭后台桌面并清理其内进程
+
+### 使用示例
+
+```js
+// 1. 在独立后台桌面启动应用并观测控件树
+await cua.createDesktop();
+await cua.launchInDesktop('notepad.exe');
+var app = await cua.getApp('notepad');
+var state = await app.getAXState();
+nodeRepl.write(state.rendered_tree);
+```
+
+```js
+// 2. 复用上一轮的 app 变量，输入内容、发送组合键并截图确认
+await app.setValue(0, 'Hello from DeepSeek Code');
+await app.pressKey('Ctrl+S');
+await app.waitForSettledState({ settleMs: 150 });
+await app.getScreenshot();
+```
+
+### TUI 展示与模型输出
+
+- **TUI 交互**：折叠态以 `● #N cua_js(code…) (click to expand)` 预览代码；点击展开后显示完整多行代码与格式化后的纯文本输出。
+- **模型输入**：`cua_js` 的 `function_call_output` 会自动去除 `fresh_vm`、`mime_type: null`、`screenshot_path: null`、`tool_calls` 等空字段与元数据，以干净纯文本返回给模型；有截图时自动附带多模态图片块。
+
+---
+
+## 2. CLI 子命令与 MCP 服务（`dcl cua`）
+
+除内置工具外，`dcl` 还直接提供零配置子命令，便于外部客户端（如 Codex `node_repl` 或其他 MCP 客户端）调用原生 Computer Use：
+
+```powershell
+# 启动标准 stdio MCP 服务（支持 text + image 内容块）
+dcl cua mcp
+
+# 单次 CLI 调用
+dcl cua call list_apps
+dcl cua call get_app_state --args '{"app":"Notepad","include_screenshot":false}'
+```
+
+---
+
+## 3. 旧版全局坐标控制：`computer_control`
+
+当需要直接操作当前主屏幕全局坐标时，可按需加载 `computer_control`（参数与旧版 `computer_use` 兼容）：
 
 | action_type | 功能 | 参数与默认值 |
 |---|---|---|
 | `MouseMove` | 移动鼠标 | `coordinate: {"x": 100, "y": 200}`，屏幕像素坐标 |
-| `MouseClick` | 单击 | 可选 `coordinate`：先移动再点击；省略则点击当前位置。`button` 默认 `Left` |
-| `MouseDown` | 按住鼠标按钮 | `button` 默认 `Left`，作用于当前位置；先用 `MouseMove` 定位 |
-| `MouseUp` | 松开鼠标按钮 | `button` 默认 `Left` |
-| `MouseScroll` | 滚动 | `scroll_y` 正数向下、负数向上；`scroll_x` 正数向右、负数向左。单位由系统输入后端解释，不是截图像素 |
-| `KeyPress` | 按下并释放一个键 | `key`，例如 `Enter`、`Tab`、`Escape`、`a`、`F1` |
-| `KeyDown` | 按住一个键 | `key`，例如 `Control`、`Shift` |
-| `KeyUp` | 松开一个键 | `key` |
-| `TypeText` | 输入文字 | `text`；输入到当前获得焦点的控件 |
-| `Screenshot` | 截取屏幕并保存文件 | 无额外参数，返回本地绝对路径并自动附带截图供模型查看 |
-| `Wait` | 等待 | `duration_ms`，毫秒；默认 1000 |
+| `MouseClick` | 单击 | 可选 `coordinate`；`button` 默认 `Left` |
+| `MouseDown` / `MouseUp` | 按住 / 松开鼠标按钮 | `button` 默认 `Left` |
+| `MouseScroll` | 滚动 | `scroll_x` / `scroll_y` |
+| `KeyPress` / `KeyDown` / `KeyUp` | 键盘操作 | `key`，例如 `Enter`、`Tab`、`Escape`、`a`、`F1` |
+| `TypeText` | 输入文字 | `text` |
+| `Screenshot` | 截取主屏幕并保存文件 | 保存到 `~/.deepseek-code/cache/screenshots/` 并自动附带给模型 |
+| `Wait` | 等待 | `duration_ms`，默认 `1000` |
 
-鼠标按钮名称为 `Left`、`Right`、`Middle`、`Back`、`Forward`，实际支持情况取决于平台后端。键名支持常用方向键、编辑键、F1–F12、修饰键等；未知键名不应当作有效按键使用。
+---
 
-`Ctrl+C` 这样的组合字符串不是单键名。组合键需要分别按下修饰键、按目标键、松开修饰键。工具每次调用都会创建本地操作管理器，跨调用保持按键或鼠标按下状态的组合操作尚未做完整验收，不应依赖它完成复杂拖拽或快捷键。
+## 4. 安全边界与当前限制
 
-## 调用示例
-
-截图：
-
-```json
-{"action_type":"Screenshot"}
-```
-
-点击目标后输入文字，再按回车（依次调用）：
-
-```json
-{"action_type":"MouseClick","coordinate":{"x":400,"y":300},"button":"Left"}
-```
-
-```json
-{"action_type":"TypeText","text":"你好，DeepSeek Code"}
-```
-
-```json
-{"action_type":"KeyPress","key":"Enter"}
-```
-
-等待界面更新：
-
-```json
-{"action_type":"Wait","duration_ms":500}
-```
-
-## 截图保存位置与返回值
-
-新版工具将截图保存到数据目录的 `cache/screenshots` 子目录，默认是 `~/.deepseek-code/cache/screenshots/`。指定 `DEEPSEEK_CODE_DATA_DIR` 或通过 CLI `--data-dir` 使用其他数据目录时，截图随数据目录保存。每张图片使用唯一文件名，不覆盖旧截图。
-
-Windows 本地截图为主显示器的 JPEG。返回示例：
-
-```json
-{
-  "action":"Screenshot",
-  "success":true,
-  "screenshot_path":"C:/Users/Alice/.deepseek-code/cache/screenshots/screenshot-<uuid>.jpg",
-  "mime_type":"image/jpeg",
-  "error":null,
-  "duration_ms":0
-}
-```
-
-- `screenshot_path` 是已保存文件的绝对路径；没有截图时为 `null`。
-- `mime_type` 表示图片格式；没有截图时为 `null`。
-- 工具返回的 JSON 文本不包含旧版 `screenshot` Base64 字段，界面显示和 `function_call_output` 仍保持简洁 JSON；已有脚本可继续读取 `screenshot_path`。
-- 当 `computer_use` 执行成功且生成了 `screenshot_path` 时，引擎会自动将本地截图作为图片内容附带给模型，无需模型再额外调用一次 `Read`：
-  - OpenAI Chat Completions / Responses 协议：在当前批次的 `tool` / `function_call_output` 消息之后，自动紧跟一条包含该图片的 `user` 消息（`Image content from tool result <id>:` + 图片内容）。
-  - Anthropic Messages 协议：直接在 `tool_result` 的内容块中附带图片。
-  - 会话持久化与 `--resume` 恢复时也会通过图片 sidecar 保留该截图。
-- Windows 当前实现会在成功动作后附带截图，因此点击、输入或等待的结果也可能返回截图路径并自动附带图片。
-- `duration_ms` 是动作执行计时，不包含后续截图与文件保存耗时，截图动作可能显示为 0。
-- 截图为空、解码失败或无法写入文件时，工具返回错误，不会给出虚假的成功路径。
-
-磁盘上的截图仍可直接用图片查看器打开。图片是否被模型接受由服务端决定；纯文本模型可借助另行提供的 OCR 工具读取文字。
-
-截图会保留在磁盘中，目前没有自动清理策略，可按需手动删除。
-
-## 当前限制
-
-- 这个内置工具使用本机桌面后端，没有用于选择远程桌面、Sidecar 或浏览器后端的参数。
-- Windows 本地截图依赖 PowerShell 和可访问的交互桌面，当前只截取主显示器；不支持指定窗口、裁剪区域或选择显示器。
-- 非 Windows 平台的本地截图尚不支持。鼠标和键盘能力也受桌面环境与系统权限影响，不能据此认为所有平台均已验收。
-- 没有内置 OCR、控件树、窗口查找、网页 DOM 查询或浏览器标签页管理接口，也没有独立的双击、拖拽动作。
-- Windows 部分输入操作失败时，现有实现只记录警告并继续，因此 `success: true` 不能单独证明目标控件已收到输入。应结合截图或目标应用状态验证。
+- **密码管理器拒绝列表**：内置屏蔽 1Password、Bitwarden、KeePass/KeePassXC、LastPass、Dashlane、Enpass、Keychain Access 等，禁止枚举与观测。
+- **UIPI 权限检查（Windows）**：目标窗口进程完整性级别高于当前进程时拒绝投递输入。
+- **平台边界**：
+  - Windows 已在本机完成编译与独立后台桌面/控件树/截图/组合键单测；UWP/Store 应用（如 Windows 11 新版计算器）依赖主桌面 `ApplicationFrameHost`，需在主桌面操作；部分 WinUI3/XAML 画布会忽略后台 `PostMessageW` 鼠标拖拽。
+  - Linux（AT-SPI2 + X11）与 macOS（AXUIElement + CoreGraphics + `CGVirtualDisplay`）已完成代码实现与跨平台契约单测，尚未在对应原生桌面环境真机验收。
 
 工具审批规则见[权限模式与工具审批](./permissions.md)，其他工具见[内置工具](./tools.md)。

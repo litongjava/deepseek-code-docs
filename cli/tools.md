@@ -32,7 +32,7 @@ MCP 服务的工具以 `mcp__服务名__工具名` 的名字出现，见[MCP 服
 - [`ContextSearch`](#contextsearch)：在当前会话已保存的历史中检索原文。
 - `ApplyPatch`：跨文件文本补丁（支持增/改/删/移动重命名）。`MultiEdit` 已合并入 `Edit`（保留旧名兼容别名与历史回放）；`ListDir` 默认对模型隐藏（已由 `Glob` 覆盖，需兼容时可在工具配置中显式开启）。
 - `DeepSeekCode`、`ClaudeCode`、`Codex`：把子任务交给本机的另一个 dcl、Claude Code 或 Codex，见[外部代理](./external-agents.md)。
-- `computer_use`：鼠标、键盘、滚动、等待与截图，见[桌面操作](./computer-use.md)。
+- `cua_js` / `cua_js_reset`（推荐，按需加载）：基于原生 Accessibility 与持久 QuickJS REPL 的桌面自动化，支持独立后台桌面与组合键；另有旧版全局坐标工具 `computer_control`（按需加载），见[桌面操作](./computer-use.md)。
 - `OcrImage`：对本地图片或历史截图执行本地 PP-OCRv6 识别，支持局部裁切（`region`）、缩放（`scale`）和旋转（`rotate`），见[本地 OCR](./ocr.md)。
 
 Git 操作（如 `git status`、`git diff`、`git log`、`git add`、`git commit`）通过 `Bash` 执行，没有单独的 Git 工具。`smart_project_scan` 也已移除；查看项目时可用 `Glob`、`Grep` 和 `Read`。
