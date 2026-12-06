@@ -26,7 +26,7 @@ DeepSeek Code 内置 Slack 渠道，使用 Slack 的 **Socket Mode**：`dcl im r
 
 ## 2. 安装应用并取得两个令牌
 
-1. 在左侧 **Install App** 点 **Install to DeepSeek Code Test**（显示为你的工作区名），在授权页点 **Allow**。安装成功后页面顶部显示 **Success!**，在 **OAuth Tokens** 复制 **Bot User OAuth Token**，以 `xoxb-` 开头。
+1. 在左侧 **Install App** 点 **Install to 工作区名**（按钮上显示你的工作区名），在授权页点 **Allow**。安装成功后页面顶部显示 **Success!**，在 **OAuth Tokens** 复制 **Bot User OAuth Token**，以 `xoxb-` 开头。
 
    ![安装成功后的 OAuth Tokens 页面，Bot User OAuth Token 已隐藏](../assets/im/slack/install-app.png)
 
