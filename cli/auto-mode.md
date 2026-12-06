@@ -5,7 +5,7 @@
 ## 规则
 
 - **直接放行**：只读工具；普通 `Write`、`Edit`、`MultiEdit`、`NotebookEdit`、`ApplyPatch`；未命中危险规则的 `Bash` / `PowerShell`；`TodoWrite`、`TaskCreate`、`TaskUpdate`；MCP 只读；`GitHub` 读；`Config` 读；`Agent` / `Task` / `team`；`SendMessage`；`TaskStop`；`SearchReplace` / `GlobReplace`；访问公网主机默认端口的 https `WebFetch`；沙箱中的命令经允许列表之外的主机建立的 https 连接（443 端口）。
-- **人工确认**：危险 `Bash` / `PowerShell`；受保护路径编辑（`.git`、`.vscode`、`.idea`、`.claude`、`.deepseek-code`、`.gitconfig`、`.bashrc`、`.zshrc`、`.mcp.json` 等）；本地/内网 `WebFetch` 和沙箱主机；MCP 写；`GitHub` 写；`Config` 写；`Delete`；`cron` / `CronCreate` / `CronDelete` / `ScheduleWakeup`；显式 `Confirm` 和 `requires_confirmation`。
+- **人工确认**：危险 `Bash` / `PowerShell`；受保护路径编辑（`.git`、`.agents`、`.vscode`、`.idea`、`.claude`、`.deepseek-code`、`.gitconfig`、`.bashrc`、`.zshrc`、`.mcp.json` 等）；本地/内网 `WebFetch` 和沙箱主机；MCP 写；`GitHub` 写；`Config` 写；`Delete`；`cron` / `CronCreate` / `CronDelete` / `ScheduleWakeup`；显式 `Confirm` 和 `requires_confirmation`。
 - **分类器**：未归类的未知工具；公网的 http `WebFetch`、非默认端口的 https `WebFetch`，以及沙箱命令访问允许列表之外主机的 http 或其他端口连接；`SkillCreate` / `SkillUpdate`。分类器拒绝、超时、传输失败、无效返回、输入超限或未配置时，转人工确认。
 - **直接拒绝**：显式 `Deny`、工具禁用。
 

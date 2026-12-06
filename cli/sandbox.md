@@ -15,7 +15,7 @@
 | 模式 | 子进程可写 | 网络 | dcl 自己的写文件工具 |
 |---|---|---|---|
 | `read-only` | 只有系统临时目录 | 默认关闭，配置了 `network` 时按配置 | `Write`、`Edit`、`MultiEdit`、`NotebookEdit`、`ApplyPatch`、`SearchReplace`、`GlobReplace`、`Delete` 一律拒绝 |
-| `workspace-write`（默认） | 项目目录、系统临时目录、`filesystem.allowWrite` | 按 `network` 配置，默认开放 | 照常，受权限检查 |
+| `workspace-write`（默认） | 项目目录、系统临时目录、`filesystem.allowWrite`，[受保护文件夹](#受保护文件夹)除外 | 按 `network` 配置，默认开放 | 照常，受权限检查 |
 | `danger-full-access` | 不限制，命令不进沙箱 | 不限制 | 照常，受权限检查 |
 
 在设置文件中选择模式：
@@ -78,6 +78,37 @@ Sandbox not active: install bubblewrap (bwrap) and allow unprivileged user names
   }
 }
 ```
+
+### 受保护文件夹
+
+在可写的项目目录和每个 `filesystem.allowWrite` 目录中，最上层的以下位置仍然只读：
+
+- `.git/hooks` 和 `.git/config`：钩子，以及能指定外部程序的配置（`core.hooksPath`、`core.fsmonitor`、别名等），之后会在沙箱之外被 git 执行；
+- `.agents`：项目的沙箱设置；
+- `.claude`：项目的权限规则、Hook 等设置；
+- `.deepseek-code`：dcl 的数据目录（项目目录是主目录时）。
+
+`git commit`、`git switch`、`git stash` 等不写这两处的操作照常可用；`git config`、`git remote add`、`git push -u` 等会改配置的命令会失败。工具结果中会说明被保护的路径，模型可以对这条命令使用 `dangerouslyDisableSandbox`（仍经过权限审批）重新运行。
+
+`.agents`、`.claude` 不存在时，命令也不能新建它们。`.git` 是文件时（git worktree、子模块），文件本身以及它所指仓库的 `hooks`、`config` 都只读。经符号链接访问同样只读。只保护最上层，子目录里的嵌套仓库不受影响。`.git` 不存在时不做保护：命令可以新建仓库。
+
+需要在沙箱内修改仓库配置时，放开 `.git`：
+
+```json
+{
+  "sandbox": {
+    "filesystem": {
+      "allowWriteProtected": [".git"],
+      "protect": ["secrets", "/home/you/.ssh"]
+    }
+  }
+}
+```
+
+- `allowWriteProtected`：放开默认名单中的某几项。
+- `protect`：追加只读路径。相对名称作用于每个可写目录的最上层，绝对路径按原样保护。
+
+`Write`、`Edit` 等 dcl 自己的写文件工具不受沙箱限制，但修改这些文件夹（以及 `.vscode`、`.idea`、shell 配置文件）始终需要确认。
 
 ## 网络
 
@@ -151,3 +182,4 @@ Network request outside of sandbox
 | `The sandbox is enabled but is not supported on this platform` | 当前平台（Windows）不支持，把 `sandbox.mode` 设为 `danger-full-access` |
 | `The sandbox is read-only (sandbox.mode = read-only): Write cannot change files` | 当前是 `read-only` 模式，用 `/config` 或 `--sandbox workspace-write` 切换 |
 | `Running commands outside the sandbox is disabled by sandbox.allowUnsandboxedCommands` | 设置禁止了在沙箱外运行 |
+| 结果中的 `The sandbox keeps … read-only (protected repository metadata and agent settings)` | 命令写了[受保护文件夹](#受保护文件夹)，例如 `git config`；对这条命令用 `dangerouslyDisableSandbox`，或在 `allowWriteProtected` 中放开 |

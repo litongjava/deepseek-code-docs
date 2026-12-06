@@ -196,7 +196,7 @@ dcl --allowed-tools "Bash(npm test)" --allowed-tools Edit
 
 以下路径即使在 `accept-edits` 模式下，修改也要你确认：
 
-- [数据目录](./data-directory.md)：其中的 `config/settings.json` 可以配置会执行命令的 hooks（`data/workspaces/` 子目录除外）；
+- `.git`、`.agents`、`.vscode`、`.idea`、`.claude` 目录（`.claude/worktrees` 除外）；沙箱中的命令也不能写 `.git/hooks`、`.git/config`、`.agents`、`.claude`，见[受保护文件夹](./sandbox.md#受保护文件夹)；
 - `.git`、`.vscode`、`.idea`、`.claude` 目录（`.claude/worktrees` 除外）；
 - `.gitconfig`、`.gitmodules`、`.bashrc`、`.bash_profile`、`.zshrc`、`.zprofile`、`.profile`、`.ripgreprc`、`.mcp.json`、`.claude.json` 等配置文件。
 
