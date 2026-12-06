@@ -26,7 +26,7 @@
 | `toolDisplay` | `default` | 工具结果的布局，可选 `compact`，见[紧凑工具记录](./tool-calls.md#紧凑工具记录) |
 | `editorMode` | `normal` | 设为 `vim` 时使用 vim 风格编辑，见[vim 模式](./vim-mode.md) |
 | `hooks` | 无 | 工具调用前后执行的 hooks |
-| `sandbox` | 无 | 在沙箱中运行 Bash 和 Python 命令，见[沙箱](./sandbox.md) |
+| `sandbox` | `mode: workspace-write` | 沙箱模式与限制；项目级设置在 `.agents/settings.json`，见[沙箱](./sandbox.md) |
 | `shell` | 工具使用 Bash，手动终端保留原默认值 | 共用 Shell 配置，见下文 |
 | `python` | 无 | 默认 Python 解释器，见[Python 解释器](#python-解释器) |
 | `permissions` | 无 | `allow`、`ask`、`deny` 规则列表，见[权限](./permissions.md#规则) |

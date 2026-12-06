@@ -1,45 +1,79 @@
 # 沙箱
 
-开启沙箱后，模型通过 `Bash` 或 `Python` 执行的命令和 Claude Code 一样在操作系统级的隔离环境中执行：除了项目目录和临时目录，文件系统只读；网络可以完全关闭，或只允许访问指定域名。沙箱默认关闭。
+模型通过 `Bash` 或 `Python` 执行的命令在操作系统级的隔离环境中运行：除了允许的目录，文件系统只读；网络可以完全关闭，或只允许访问指定域名。沙箱默认开启，模式为 `workspace-write`。
 
 | 平台 | 实现 |
 |---|---|
-| Linux | bubblewrap（`bwrap`），需要先安装，例如 `apt install bubblewrap` |
+| Linux | bubblewrap（`bwrap`），需要先安装，例如 `apt install bubblewrap`，并允许非特权用户命名空间 |
 | macOS | 系统自带的 `sandbox-exec` |
-| Windows | 不支持；开启后 Bash 和 Python 调用都会报错，需要把 `sandbox.enabled` 设回 `false` |
+| Windows | 暂不支持 |
 
-## 开启
+## 模式
 
-在设置文件中加入：
+沙箱模式决定命令能做什么，[权限模式](./permissions.md)决定什么时候问你，两者互相独立。
+
+| 模式 | 子进程可写 | 网络 | dcl 自己的写文件工具 |
+|---|---|---|---|
+| `read-only` | 只有系统临时目录 | 默认关闭，配置了 `network` 时按配置 | `Write`、`Edit`、`MultiEdit`、`NotebookEdit`、`ApplyPatch`、`SearchReplace`、`GlobReplace`、`Delete` 一律拒绝 |
+| `workspace-write`（默认） | 项目目录、系统临时目录、`filesystem.allowWrite` | 按 `network` 配置，默认开放 | 照常，受权限检查 |
+| `danger-full-access` | 不限制，命令不进沙箱 | 不限制 | 照常，受权限检查 |
+
+在设置文件中选择模式：
 
 ```json
 {
   "sandbox": {
-    "enabled": true
+    "mode": "read-only"
   }
 }
 ```
 
+- 旧的 `"enabled": true` 等同于 `workspace-write`，`"enabled": false` 等同于 `danger-full-access`；同时设置时以 `mode` 为准。无法识别的 `mode` 按 `read-only` 处理。
+- 启动参数 `--sandbox <模式>` 只对本次启动有效，优先于设置文件；这次启动派生的 worker 和后台会话使用同一模式。
+- `--full-access` 在 bypass 模式下等同于 `danger-full-access`，见[完全访问](./permissions.md#完全访问)。
+- `/status` 的 `Sandbox` 一行显示当前生效的模式和来源（`default`、`--sandbox`）。`/config` 的 `Sandbox` 一项在三种模式间切换，保存在用户设置中，从下一次工具调用生效；如果 `--sandbox` 或项目的 `.agents` 设置指定了别的模式，面板会说明仍由它们决定。
+- read-only 模式下 Python 工具仍可运行：脚本写在系统临时目录，沙箱内只需要读取。会话的计划文档属于 dcl 自己的状态，不受 read-only 限制。
+
+### 平台没有可用的沙箱时
+
+没有设置 `mode` 和 `enabled`、只是默认开启时，如果当前平台无法运行沙箱（Windows；Linux 未安装 bubblewrap 或不能创建用户命名空间，常见于容器和部分发行版；macOS 上 `sandbox-exec` 不可用），命令照常在沙箱外运行，交互启动时在 `System Reminder` 中提示一行：
+
+```text
+Sandbox not active: install bubblewrap (bwrap) and allow unprivileged user namespaces. Commands run without isolation; set sandbox.mode to danger-full-access to silence this.
+```
+
+显式设置了 `mode`（`danger-full-access` 除外）或 `"enabled": true` 时，后端不可用会让 `Bash` 和 `Python` 直接报错，不会偷偷在沙箱外执行。
+
+默认开启时，交互式 PTY（`interaction: "pty"`）命令不进沙箱；显式开启沙箱时 PTY 命令被拒绝。
+
+### 默认开启后的影响
+
+为了让项目内的构建和安装照常工作，`workspace-write` 还允许写以下包管理器缓存（存在时）：`~/.cache`、`~/.npm`、Cargo 的 `registry`、`git`、`.package-cache`、`.package-cache-mutate`、`.global-cache`（在 `CARGO_HOME` 或 `~/.cargo` 下）、`~/go/pkg/mod`、`~/.m2/repository`、`~/.gradle/caches`。这些都是下载缓存，不含放可执行程序的目录（如 `~/.cargo/bin`）。
+
+其他位置仍然只读，例如全局 `npm install -g`、`pip install --user`、`cargo install`、写 `~/.gitconfig`。需要时把目录加入 `filesystem.allowWrite`，或让模型对这条命令使用 `dangerouslyDisableSandbox`（仍经过权限审批）。
+
 设置按以下顺序合并，后面的覆盖前面的：
 
 1. [数据目录](./data-directory.md)的 `config/settings.json`（用户设置）；
-2. 项目的 `.claude/settings.json`；
-3. 项目的 `.claude/settings.local.json`。
+2. 项目的 `.agents/settings.json`；
+3. 项目的 `.agents/settings.local.json`。
 
 `network.allowedDomains` 和 `network.deniedDomains` 两个列表例外：三处的内容会累加。
 
+项目的 `.claude/settings*.json` 中的 `sandbox` 段不再生效，请移到 `.agents/` 下的同名文件。权限规则、Hook 等其他设置仍在 `.claude/` 中。`.agents/settings.local.json` 只属于本机，建议加入 `.gitignore`。
+
 ## 文件系统
 
-沙箱中，整个文件系统只读，只有以下位置可写：
+`workspace-write` 模式下，整个文件系统只读，只有以下位置可写：
 
 - 项目目录；
 - 系统临时目录；
+- 上面列出的包管理器缓存；
 - `sandbox.filesystem.allowWrite` 中列出的路径。
 
 ```json
 {
   "sandbox": {
-    "enabled": true,
     "filesystem": { "allowWrite": ["/home/you/.cache/pip"] }
   }
 }
@@ -49,7 +83,7 @@
 
 | 设置 | 效果 |
 |---|---|
-| 不设置 `network` | 网络和平时一样 |
+| 不设置 `network` | 网络和平时一样（`read-only` 模式下断网） |
 | `"network": "deny"` | 完全断网 |
 | `network.allowedDomains` | 只能访问列出的域名，其他域名需要你批准 |
 | `network.deniedDomains` | 列出的域名一律拒绝，优先于允许列表 |
@@ -57,7 +91,6 @@
 ```json
 {
   "sandbox": {
-    "enabled": true,
     "network": {
       "allowedDomains": ["github.com", "*.npmjs.org"],
       "deniedDomains": ["bad.npmjs.org"]
@@ -82,9 +115,10 @@ Network request outside of sandbox
    3. No
 ```
 
-- 选第 2 项会把 `WebFetch(domain:pypi.org)` 写入项目的 `.claude/settings.local.json`，之后自动加入允许列表。
+- 选第 2 项会把 `WebFetch(domain:pypi.org)` 写入项目的 `.agents/settings.local.json`，之后自动加入允许列表。
 - 没有人可以回答时（例如 `-p` 模式），这个主机被拒绝。被拒绝的请求返回 403，`Bash` 或 `Python` 的结果会列出被拦截的主机，模型可以据此请你放行，而不是反复猜测。
 - 配置了允许列表时，同一轮里的多个 `Bash`/`Python` 调用依次执行，以便逐个询问。
+- `auto` 权限模式下，到公网主机 443 端口的连接（https）不询问，直接放行；明文 http、其他端口和本地/内网主机仍按 [自动权限模式](./auto-mode.md) 的规则交给分类器或询问你。`deniedDomains` 中的主机始终被拒绝。
 
 ## Python 工具
 
@@ -93,7 +127,7 @@ Network request outside of sandbox
 - 开启沙箱后，Python 不会成为未隔离的旁路；网络允许列表、主机审批和被拦截主机列表与 Bash 相同。
 - Windows 上 dcl 明确返回“不支持沙箱”，Python 调用直接失败，不会偷偷在沙箱外执行。
 - 临时脚本写在系统临时目录；`save_name` 的草稿写在 `<工作区>/temp/`。写入发生在启动子进程之前，由 dcl 完成；沙箱内只需要能读脚本。`save_name` 仍被限制在工作区 `temp/` 下并拒绝符号链接。
-- Python 不提供 `dangerouslyDisableSandbox`。确实需要绕过沙箱时，改用 `Bash` 并显式设置该参数，或调整 `sandbox.enabled`。
+- Python 不提供 `dangerouslyDisableSandbox`。确实需要绕过沙箱时，改用 `Bash` 并显式设置该参数，或调整 `sandbox.mode`。
 
 ## 在沙箱之外运行
 
@@ -102,7 +136,7 @@ Network request outside of sandbox
 不想允许这样做时，设置：
 
 ```json
-{ "sandbox": { "enabled": true, "allowUnsandboxedCommands": false } }
+{ "sandbox": { "allowUnsandboxedCommands": false } }
 ```
 
 此后这类调用会直接失败。
@@ -113,6 +147,7 @@ Network request outside of sandbox
 
 | 错误 | 处理 |
 |---|---|
-| `The sandbox is enabled but bubblewrap (bwrap) is not installed` | 安装 bubblewrap，或关闭沙箱 |
-| `The sandbox is enabled but is not supported on this platform` | 当前平台（Windows）不支持，关闭沙箱 |
+| `The sandbox is enabled but bubblewrap (bwrap) is not installed` | 安装 bubblewrap，或把 `sandbox.mode` 设为 `danger-full-access` |
+| `The sandbox is enabled but is not supported on this platform` | 当前平台（Windows）不支持，把 `sandbox.mode` 设为 `danger-full-access` |
+| `The sandbox is read-only (sandbox.mode = read-only): Write cannot change files` | 当前是 `read-only` 模式，用 `/config` 或 `--sandbox workspace-write` 切换 |
 | `Running commands outside the sandbox is disabled by sandbox.allowUnsandboxedCommands` | 设置禁止了在沙箱外运行 |
