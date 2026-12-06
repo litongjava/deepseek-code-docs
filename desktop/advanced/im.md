@@ -22,7 +22,9 @@
 - [接入 Lark](../../cli/im-lark.md)
 - [接入微信（WeChat iLink）](../../cli/im-wechat.md)
 - [接入钉钉（DingTalk）](../../cli/im-dingtalk.md)
-- [通过 `dsh-im` 扩展全量 14 渠道](../../cli/im-dsh-im.md)
+- [接入 Slack](../../cli/im-slack.md)
+- [接入 QQ](../../cli/im-qq.md)
+- [通过 `dsh-im` 扩展其余渠道](../../cli/im-dsh-im.md)
 
 ## 验证顺序
 

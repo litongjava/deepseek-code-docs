@@ -157,7 +157,9 @@ export default defineConfig({
           { text: '接入 Lark', link: '/cli/im-lark' },
           { text: '接入钉钉（DingTalk）', link: '/cli/im-dingtalk' },
           { text: '接入 Telegram', link: '/cli/im-telegram' },
-          { text: '通过 dsh-im 扩展全量 14 渠道', link: '/cli/im-dsh-im' }
+          { text: '接入 Slack', link: '/cli/im-slack' },
+          { text: '接入 QQ', link: '/cli/im-qq' },
+          { text: '通过 dsh-im 扩展其余渠道', link: '/cli/im-dsh-im' }
         ] },
         { text: '协作', items: [
           { text: '团队同步', link: '/cli/team-sync' },

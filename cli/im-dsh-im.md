@@ -1,6 +1,6 @@
-# 通过 `dsh-im` 扩展全量 14 渠道
+# 通过 `dsh-im` 扩展其余渠道
 
-除了 `deepseek-code` 内置的 5 个纯 Rust 渠道（微信、飞书、Lark、钉钉、Telegram），如果你还需要接入 **WhatsApp（Baileys）、Slack、Discord、QQ、Matrix、iMessage、企业微信、企业微信应用、Email** 等长尾平台，可以通过 `dsh-im` 新增的 `deepseek-code` 后端适配器直接连接 `dcd-server`。
+除了 `deepseek-code` 内置的 7 个纯 Rust 渠道（微信、飞书、Lark、钉钉、Telegram、[Slack](./im-slack.md)、[QQ](./im-qq.md)），如果你还需要接入 **WhatsApp（Baileys）、Discord、Matrix、iMessage、企业微信、企业微信应用、Email** 等长尾平台，可以通过 `dsh-im` 新增的 `deepseek-code` 后端适配器直接连接 `dcd-server`。
 
 ## 架构原理
 

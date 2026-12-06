@@ -1,11 +1,13 @@
-# IM 渠道接入与测试指南（微信 / 飞书 / Lark / 钉钉 / Telegram / `dsh-im`）
+# IM 渠道接入与测试指南（微信 / 飞书 / Lark / 钉钉 / Telegram / Slack / QQ / `dsh-im`）
 
 DeepSeek Code 提供**双模 IM 集成方案**：
 
-1. **纯 Rust 内置标准渠道（`crates/im`）**：零外部进程，直接在 `dcl`、`dcd`（Desktop）、`dcd-server` 进程内运行，内置 **微信（WeChat iLink）、飞书（Feishu）、Lark、钉钉（DingTalk）、Telegram** 五大渠道，全部遵守统一的 `ImChannel` 能力标准。
-2. **外部全渠道扩展（`dsh-im`）**：在 `dsh-im` 中新增 `deepseek-code` 后端适配器（`DeepSeekCodeApiProxy`），无需改动 Rust 协议即可通过 `dcd-server` / Desktop Bridge 接入 WhatsApp、Slack、Discord、QQ、Matrix、iMessage、企业微信等全量 14 个渠道。
+1. **纯 Rust 内置标准渠道（`crates/im`）**：零外部进程，直接在 `dcl`、`dcd`（Desktop）、`dcd-server` 进程内运行，内置 **微信（WeChat iLink）、飞书（Feishu）、Lark、钉钉（DingTalk）、Telegram、Slack、QQ** 七个渠道，全部遵守统一的 `ImChannel` 能力标准。
+2. **外部全渠道扩展（`dsh-im`）**：在 `dsh-im` 中新增 `deepseek-code` 后端适配器（`DeepSeekCodeApiProxy`），无需改动 Rust 协议即可通过 `dcd-server` / Desktop Bridge 接入 WhatsApp、Discord、Matrix、iMessage、企业微信等其余渠道。
 
 所有内置渠道的状态与凭据统一保存在共享目录 `<DEEPSEEK_CODE_DATA_DIR>/state/im/state.json`（默认 `~/.deepseek-code/state/im/state.json`，`0o600` 原子写入），`dcl`、`dcd`、`dcd-server` 三端自动共享登录态。
+
+在 `dcl` 交互界面输入 `/im` 可查看各渠道的登录状态和接入指引列表，`/im <渠道>`（如 `/im slack`、`/im qq`）显示该渠道的接入步骤，`/im slack manifest` 打印 Slack 应用清单。`/im` 只读取状态，登录仍在终端用 `dcl im login` 完成。
 
 ---
 
@@ -81,6 +83,8 @@ dcl im run --workspace /path/to/your/project --model deepseek-chat
 | `/cancel` / `/stop` | 中断当前正在生成的回合 |
 | `/help` | 显示指令帮助 |
 
+机器人自己发出的文字（指令结果、审批提示、确认消息）跟随 dcl 的界面语言：在 `/config` 里把语言设为中文或英文，未设置时跟随系统语言。修改后重启 `dcl im run` 生效。审批时中英文回复都能识别，例如 `允许` 和 `allow` 等效。
+
 ### 权限模式与工具审批
 
 - `dcl im run` 默认使用 **`Auto` 权限模式**，常规只读与低风险操作自动放行。
@@ -91,9 +95,9 @@ dcl im run --workspace /path/to/your/project --model deepseek-chat
 
 ---
 
-## 4. 配置其他内置渠道（飞书 / Lark / 钉钉 / Telegram）
+## 4. 配置其他内置渠道（飞书 / Lark / 钉钉 / Telegram / Slack / QQ）
 
-国内飞书和国际 Lark 使用不同的开放平台与凭证。配置权限、订阅事件和验证私聊的步骤分别见[接入飞书](./im-feishu.md)和[接入 Lark](./im-lark.md)。所有内置渠道共用同一套 `dcl im login` 与 `dcl im run` 命令：
+国内飞书和国际 Lark 使用不同的开放平台与凭证。配置权限、订阅事件和验证私聊的步骤分别见[接入飞书](./im-feishu.md)和[接入 Lark](./im-lark.md)；Slack 与 QQ 的完整步骤见[接入 Slack](./im-slack.md)和[接入 QQ](./im-qq.md)。所有内置渠道共用同一套 `dcl im login` 与 `dcl im run` 命令：
 
 ```bash
 # 飞书（open.feishu.cn）
@@ -109,11 +113,18 @@ dcl im login dingtalk --webhook-url "https://oapi.dingtalk.com/robot/send?access
 # Telegram（支持长轮询 + 原生按钮 + 原地流式编辑，无需公网 IP）
 dcl im login telegram --token 123456:ABC-DEF... --robot-code my_bot_username
 
-# 查看全部 5 个内置渠道状态
+# Slack（Socket Mode：Bot User OAuth Token + App-Level Token）
+dcl im login slack --token xoxb-... --app-token xapp-...
+
+# QQ（手机 QQ 扫码创建并绑定机器人，或填写已有机器人的 AppID / AppSecret）
+dcl im login qq
+dcl im login qq --app-id 102xxxxxx --app-secret xxx
+
+# 查看全部 7 个内置渠道状态
 dcl im
 ```
 
-Telegram 与微信一样支持**无公网 IP 长轮询**与**运行中热加载**；飞书、Lark、钉钉的入站事件可通过 Desktop / `dcd-server` 的 `/api/im/webhook/{platform}` 接收。
+Telegram、Slack、QQ 与微信一样**无需公网 IP**，并支持**运行中热加载**新登录的账号；飞书、Lark、钉钉的入站事件可通过 Desktop / `dcd-server` 的 `/api/im/webhook/{platform}` 接收。
 
 ---
 
@@ -151,9 +162,9 @@ Telegram 与微信一样支持**无公网 IP 长轮询**与**运行中热加载*
 
 | 方法与路径 | 说明 |
 |---|---|
-| `GET /api/im/channels` | 列出全部 5 个内置渠道的状态与能力矩阵 |
+| `GET /api/im/channels` | 列出全部 7 个内置渠道的状态与能力矩阵 |
 | `POST /api/im/channels/{id}/start` / `stop` / `disconnect` | 启停或断开指定渠道 |
-| `POST /api/im/channels/{id}/login/start` | 启动微信扫码登录（返回 `qr_content` 与可直显的 `qr_svg`） |
+| `POST /api/im/channels/{id}/login/start` | 启动微信或 QQ 扫码登录（返回 `qr_content` 与可直显的 `qr_svg`） |
 | `GET /api/im/channels/{id}/login/status` | 轮询扫码状态（`qr_ready` / `qr_scanned` / `verify_code_required` / `connected`） |
 | `POST /api/im/channels/{id}/login/verify` | 提交微信安全验证码 `{ "code": "..." }` |
 | `POST /api/im/channels/{id}/login/cancel` | 取消当前扫码流程 |
@@ -165,7 +176,7 @@ Desktop 设置面板（**IM 集成 → 微信 → 二维码登录**）已直接�
 
 ## 7. 外部全渠道扩展：`dsh-im` 接入 `deepseek-code`
 
-如需使用 WhatsApp、Slack、Discord、QQ、Matrix、iMessage、企业微信等其余渠道，可直接通过 `dsh-im` 新增的 `deepseek-code` 后端连接 `dcd-server`：
+如需使用 WhatsApp、Discord、Matrix、iMessage、企业微信等其余渠道，可直接通过 `dsh-im` 新增的 `deepseek-code` 后端连接 `dcd-server`：
 
 ```bash
 # 1. 启动无界面 dcd-server（例如监听 30085 端口）
