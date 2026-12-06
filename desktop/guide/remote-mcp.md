@@ -33,19 +33,28 @@ cloudflared tunnel --url http://127.0.0.1:30085
 ## 在 Gemini 网页版中连接
 
 1. 打开 Gemini 设置里的 Developer Mode，新建一个 MCP 连接。
-2. MCP Server URL 填 `https://<公网地址>/api/mcp/code`。
+2. MCP Server URL 填 `https://<公网地址>/api/mcp/code/gemini`。
 3. 展开 Additional settings，填入 `--print-mcp-client` 打印的 Client ID 和 Client secret，点 Next。
-4. 浏览器打开授权页：输入 `dcd-server --print-token` 显示的访问令牌，选择开始时的工作区，点 Allow。
+4. 勾选风险确认，点 Connect，在 Google 的账号关联提示里点 Agree and continue。
+5. 浏览器打开授权页：输入 `dcd-server --print-token` 显示的访问令牌，选择开始时的工作区，点 Allow。
+6. 回到 Gemini，确认应用名称后点 Connect。名称不能与已有应用相同。
 
 完成后，Tool schemas 里能看到工具列表，只读工具带有 Read-only 标记。
 
+### 使用建议
+
+- 模型选 Auto，或切到 Task 模式。在 Deeper analysis 模型下，Gemini 有时在工具都执行成功后仍回复“没有工具权限”。
+- 写文件、运行命令的工具每次会弹出确认。Allow once 只放行这一次，Always allow 之后不再询问。
+- DeepSeek Code 更新后如果工具参数有变化，在 Developer Mode 的 Tool schemas 页点 Sync schema，Gemini 才会用新的参数。
+- 公网地址变化后（例如 trycloudflare 的临时地址），要在 Gemini 里重新连接并授权。
+
 ## 模式
 
-地址最后一段是 DeepSeek Code 的模式（`dcl mode list`），工具集合跟随该模式：
+地址中 `/api/mcp/` 之后的一段是 DeepSeek Code 的模式（`dcl mode list`），工具集合跟随该模式：
 
-- `/api/mcp/code`：默认模式，提供全部内置工具。
-- `/api/mcp/pi`：只有 Bash、Read、Edit、Write。
-- `/api/mcp/bash`：只有 Bash。
+- `/api/mcp/code/gemini`：默认模式，提供全部内置工具。
+- `/api/mcp/pi/gemini`：只有 Bash、Read、Edit、Write。
+- `/api/mcp/bash/gemini`：只有 Bash。
 - 自己建的模式同样可用。
 
 每个模式在客户端里单独建一个连接。授权时签发的令牌只能用于对应模式的地址。
@@ -59,7 +68,9 @@ cloudflared tunnel --url http://127.0.0.1:30085
 - `workspace_create`：创建并信任一个工作区。`name` 必填；`path` 可以是一个或多个绝对路径，省略时为 `<第一个工作区根目录>/<name>`。目录不存在会先创建。
 - `workspace_switch`：按 ID、名称或文件夹路径切换到另一个已信任的工作区。
 
-需要模型或交互的工具不提供，例如子代理、`AskUserQuestion` 和计划模式。Git 通过 Bash 使用。
+Gemini 每次调用工具都会新建一个连接会话。当前工作区和已加载的工具按授权保存，之后的调用会接着用；服务重启后也会恢复。
+
+需要模型或交互的工具不提供，例如子代理、`SendMessage`、`AskUserQuestion` 和计划模式。Git 通过 Bash 使用。
 
 ## 设置
 
