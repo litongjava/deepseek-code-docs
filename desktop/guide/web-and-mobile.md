@@ -98,6 +98,8 @@ dcd-server --host 0.0.0.0 --allow-http
 
 监控指标接口 `GET /metrics` 默认关闭（未开启时返回 `404`）。需要暴露 Prometheus 文本格式指标时，显式传入 `dcd-server --enable-metrics` 或设置环境变量 `DEEPSEEK_CODE_ENABLE_METRICS=1`。
 
+想让 Gemini 网页版等远程 MCP 客户端调用本机工具，见[远程 MCP 端点](./remote-mcp.md)。
+
 ## 在手机上使用
 
 Android 独立手册见 [Android 使用指南](../../android/index.md)，构建安装见[构建与安装](../../android/build.md)，架构与完整命令见[桌面版在 Android 上运行的原理与命令](../../android/desktop-on-android.md)。
