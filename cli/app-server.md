@@ -47,6 +47,16 @@ dcl 的输出按以下方式转换为 Codex 条目：
 - Edit、MultiEdit、Write、NotebookEdit、ApplyPatch 为 `fileChange`，带文件路径和改动内容。
 - MCP 工具为 `mcpToolCall`，其他工具为 `dynamicToolCall`。
 
+## 沙箱
+
+客户端在 `thread/start`、`thread/resume` 或 `turn/start` 中设置的 `sandbox`（或 `sandboxPolicy`）按以下方式传给该会话的 dcl 子进程：
+
+- `read-only`：以 `--sandbox read-only` 启动，命令只能写系统临时目录，dcl 的写文件工具一律拒绝；
+- `danger-full-access`，或 `sandboxPolicy` 为 `externalSandbox`：以 `--sandbox danger-full-access` 启动，命令不进 dcl 的沙箱；
+- `workspace-write`，或客户端没有设置：不传参数，按 dcl 自己的[沙箱设置](./sandbox.md)运行（默认就是 `workspace-write`）。客户端通常默认发送这个值，不显式传递，是为了在没有沙箱后端的平台（例如 Windows）上命令照常运行。
+
+会话中途改变沙箱选择时，下一轮会启动新的子进程并恢复同一会话。
+
 ## 审批
 
 客户端设置的审批策略按以下方式对应 dcl 的权限模式：
