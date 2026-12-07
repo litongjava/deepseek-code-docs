@@ -68,6 +68,11 @@ await app.getScreenshot();
 除内置工具外，`dcl` 还直接提供零配置子命令，便于外部客户端（如 Codex `node_repl` 或其他 MCP 客户端）调用原生 Computer Use：
 
 ```bash
+# 安装并启动独立签名 Helper App（推荐，一次授权后所有终端与 SSH 均可直接调用）
+dcl cua helper install
+dcl cua helper status
+dcl cua helper stop
+
 # 一键交互式授权引导（macOS 自动打开对应系统设置并实时轮询直到就绪）
 dcl cua setup
 
@@ -104,9 +109,32 @@ dcl cua call get_app_state --args '{"app":"Notepad","include_screenshot":false}'
 
 ## 4. macOS 桌面操作配置指南（按步骤操作）
 
-在 macOS 上让 DeepSeek Code（`dcl` / `dcd`）正常观察与操作桌面，**最简单的方式是在本机终端直接运行 `dcl cua setup`**（会自动检测缺失权限、识别 SSH 会话、直达系统设置对应页面并实时轮询直到全部 `Done ✓`）。Desktop 桌面端也提供对应的两步式授权卡片与 Bridge 接口（`GET /api/computer-use/diagnostics`、`POST /api/computer-use/request-permission`）。
+在 macOS 上让 DeepSeek Code（`dcl` / `dcd`）正常观察与操作桌面，有两种方式：
 
-也可以按以下 **4 步** 手动完成授权：
+### 推荐方式：安装独立 Helper App（一次授权，所有终端与 SSH 通用）
+
+由于 macOS 的 TCC 权限绑定在图形会话的宿主应用上，**纯 SSH 会话（`sshd-session`）无法可靠持有屏幕录制与辅助功能权限**。推荐通过 `dcl cua helper install` 安装独立运行的 Aqua 图形会话后台助手：
+
+```bash
+# 1. 生成并签名 ~/Applications/DeepSeek Computer Use.app，注册为 Aqua LaunchAgent
+dcl cua helper install
+
+# 2. 检查 Helper 与权限状态（diagnostics 中会出现 via_helper: true）
+dcl cua helper status
+
+# 3. 引导授权（甚至可以在 SSH 里运行，会在已解锁的本机屏幕上直达系统设置）
+dcl cua setup
+```
+
+原理与特性：
+- Helper App 安装在 `~/Applications/DeepSeek Computer Use.app`（`CFBundleIdentifier = ai.deepseek.code.computer-use`，`LSUIElement = true` 不占 Dock 图标），通过 `~/Library/LaunchAgents/ai.deepseek.code.computer-use.plist`（`LimitLoadToSessionType = Aqua`）常驻图形会话。
+- Helper 监听仅当前用户可访问的本地 Unix Socket：`~/.deepseek-code/state/cua-helper.sock`（权限 `0600`）。
+- 只要该 Socket 在线，所有本地终端、IDE 终端、**SSH 会话**里的 `dcl`（`cua_js`、`dcl cua call`、`dcl cua setup`）都会自动透明委托给 Helper 执行；若需强制走本进程本地执行，可设置环境变量 `DEEPSEEK_CODE_CUA_LOCAL=1`。
+- 你只需要在系统设置中为 **DeepSeek Computer Use** 勾选一次「辅助功能」和「屏幕录制」即可，切换终端或重连 SSH 都无需重复授权。
+
+### 传统方式：直接给当前终端 / Desktop 应用授权
+
+如果不安装 Helper App，也可以在本机终端直接运行 `dcl cua setup`（会自动检测缺失权限、识别 SSH 会话、直达系统设置对应页面并实时轮询直到全部 `Done ✓`），或在 Desktop 桌面端使用两步式授权卡片与 Bridge 接口（`GET /api/computer-use/diagnostics`、`POST /api/computer-use/request-permission`），或者按以下 **4 步** 手动完成授权：
 
 ### 第 1 步：保持 macOS 桌面已解锁（不要锁屏）
 - macOS 在锁屏状态（`CGSSessionScreenIsLocked = true`）下会屏蔽窗口帧渲染并隐藏非活跃窗口，导致截图全黑、部分应用窗口无法枚举。
