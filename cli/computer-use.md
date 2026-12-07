@@ -20,9 +20,11 @@ DeepSeek Code 内置两套按需加载（`on-demand`）的桌面自动化工具�
 - **环境与权限自检**：`await cua.diagnostics()`（一键检查辅助功能权限、屏幕录制权限、锁屏状态与可见窗口数）
 - **应用与窗口**：`cua.listApps()`、`cua.listWindows(app)`、`var app = await cua.getApp(name, { windowId? })`、`await app.listWindows()`
 - **选择性观测**：
-  - `await app.getAXState()`：仅读取目标窗口作用域的 Accessibility 控件树与控件真实屏幕坐标 `frame=(x,y,w,h)`（快、无截图开销）
+  - `await app.getAXState({ disableDiffing? })`：读取目标窗口作用域的 Accessibility 控件树与控件真实屏幕坐标 `frame=(x,y,w,h)`；连续调用同一窗口默认返回增量 Diff（传 `{ disableDiffing: true }` 可强制全量）
   - `await app.findElements(query)`：按角色、名称或关键字快速筛选匹配元素的 `index` 列表
   - `await app.getScreenshot()`：抓取窗口截图并自动作为图片块附带给模型（macOS 自动在 `CGWindowListCreateImage` 失败或黑帧时回退到 `/usr/sbin/screencapture -l <wid>`）
+  - `await app.getAXStateAndScreenshot()`：一次调用同时返回 AX 树与窗口截图
+- **内置 `computer-use` Skill**：随附于 `skills/bundled/computer-use/`（含 `SKILL.md`、`references/api.md`、`references/guidance.md`、`references/confirmations.md`），提供完整 TypeScript API 契约、AX 优先工作流与高风险操作确认边界。
 - **控件与键鼠操作**：
   - `await app.click(elementIndex | [x, y])`
   - `await app.setValue(elementIndex, text)`（写后自动回读校验）
@@ -65,11 +67,18 @@ await app.getScreenshot();
 
 除内置工具外，`dcl` 还直接提供零配置子命令，便于外部客户端（如 Codex `node_repl` 或其他 MCP 客户端）调用原生 Computer Use：
 
-```powershell
+```bash
+# 一键交互式授权引导（macOS 自动打开对应系统设置并实时轮询直到就绪）
+dcl cua setup
+
+# 仅检查状态并打开设置，不阻塞等待
+dcl cua setup --no-wait
+
 # 启动标准 stdio MCP 服务（支持 text + image 内容块）
 dcl cua mcp
 
 # 单次 CLI 调用
+dcl cua call diagnostics
 dcl cua call list_apps
 dcl cua call get_app_state --args '{"app":"Notepad","include_screenshot":false}'
 ```
@@ -95,7 +104,9 @@ dcl cua call get_app_state --args '{"app":"Notepad","include_screenshot":false}'
 
 ## 4. macOS 桌面操作配置指南（按步骤操作）
 
-在 macOS 上让 DeepSeek Code（`dcl` / `dcd`）正常观察与操作桌面，只需按以下 **4 步** 完成授权并保持桌面解锁：
+在 macOS 上让 DeepSeek Code（`dcl` / `dcd`）正常观察与操作桌面，**最简单的方式是在本机终端直接运行 `dcl cua setup`**（会自动检测缺失权限、识别 SSH 会话、直达系统设置对应页面并实时轮询直到全部 `Done ✓`）。Desktop 桌面端也提供对应的两步式授权卡片与 Bridge 接口（`GET /api/computer-use/diagnostics`、`POST /api/computer-use/request-permission`）。
+
+也可以按以下 **4 步** 手动完成授权：
 
 ### 第 1 步：保持 macOS 桌面已解锁（不要锁屏）
 - macOS 在锁屏状态（`CGSSessionScreenIsLocked = true`）下会屏蔽窗口帧渲染并隐藏非活跃窗口，导致截图全黑、部分应用窗口无法枚举。
