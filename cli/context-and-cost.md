@@ -150,6 +150,8 @@ OpenAI 兼容的流式摘要即使在同一批数据中收到多个 SSE 帧，�
 
 `Read` 直接提供带行号的文本，并保留后续行提示、诊断等信息。
 
+`ListDir`、`Glob`、`Grep`、`WebSearch`、`WebFetch`、`OcrImage`、`Write`、`Edit`、`MultiEdit`、`ApplyPatch`、`MySQL`、`Postgres`、`SQLite`、`cua_js`、`computer_control` 与定时任务工具（`CronCreate` / `CronList` / `CronDelete`）在发给模型时同样转为纯文本，去除重复列表、diff 载荷与 JSON 转义（同时保留错误、重定向、分页提示、未恢复路径和 `LSP` 诊断等关键信息）；落库记录、UI、Hook 与 SDK 事件仍保留原始 JSON。结构化状态和编排类工具（如 `Task*`、`Todo*`、`LSP`、`GitHub`、`Agent`、`ContextSearch`）则保持 JSON 输出。
+
 新执行和历史恢复在模型消息构建时使用同一转换规则。Read 已按请求选择范围，不再套用 16000 字节预览限制。MCP 纯文本结果共享预览预算；带图片或不透明字段的内容块保留原有结构。
 
 大输出按 UTF-8 字节预算保留开头和结尾，并标明省略。Bash 的 stdout、stderr 分别获得预览空间，避免大量标准输出挤掉错误信息；非零退出码、超时和截断提示放在前面。命令采集仍有每个流 1 MiB 的内存上限，工具层还有默认 100 KiB 限制，两层都会保留头尾，并准确设置截断标记。
