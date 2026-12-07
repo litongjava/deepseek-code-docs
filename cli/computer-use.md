@@ -144,7 +144,15 @@ dcl cua setup
 ### 第 1 步：保持 macOS 桌面已解锁（不要锁屏）
 - macOS 在锁屏状态（`CGSSessionScreenIsLocked = true`）下会屏蔽窗口帧渲染并隐藏非活跃窗口，导致截图全黑、部分应用窗口无法枚举。
 - 操作前请确保本机物理屏幕或屏幕共享会话处于**已登录且未锁屏**状态（不要合盖休眠，也不要仅通过无图形会话的纯 SSH 登录测试 GUI）。
-- 如果希望长时间无人值守运行，可在「系统设置 → 锁定屏幕」中适当延长自动锁定时间，或在终端运行 `caffeinate -di` 防止显示器休眠。
+- 如果希望长时间无人值守运行（或笔记本插电合盖运行），请在「系统设置 → 锁定屏幕」中关闭或延长自动锁屏，并运行 `caffeinate -di` 防止系统与显示器空闲休眠：
+  ```bash
+  # 前台保持防休眠与防息屏（按 Ctrl+C 停止；注意 - 与 di 之间不要有空格）
+  caffeinate -di
+
+  # 后台常驻运行（不占用当前终端）
+  nohup caffeinate -di >/dev/null 2>&1 &
+  ```
+  > 笔记本合盖运行需连接电源并确保合盖不触发休眠/锁屏；合盖后可用 `dcl cua helper status` 确认 `screen_locked: false` 且 `ready: true`。
 
 ### 第 2 步：授予「辅助功能（Accessibility / macOS 27 为 Device Control and Data Access）」权限
 用于读取应用控件树（AX 树）并向目标应用投递键鼠事件：
