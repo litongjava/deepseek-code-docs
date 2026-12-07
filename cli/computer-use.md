@@ -130,7 +130,12 @@ dcl cua setup
 - Helper App 安装在 `~/Applications/DeepSeek Computer Use.app`（`CFBundleIdentifier = ai.deepseek.code.computer-use`，`LSUIElement = true` 不占 Dock 图标），通过 `~/Library/LaunchAgents/ai.deepseek.code.computer-use.plist`（`LimitLoadToSessionType = Aqua`）常驻图形会话。
 - Helper 监听仅当前用户可访问的本地 Unix Socket：`~/.deepseek-code/state/cua-helper.sock`（权限 `0600`）。
 - 只要该 Socket 在线，所有本地终端、IDE 终端、**SSH 会话**里的 `dcl`（`cua_js`、`dcl cua call`、`dcl cua setup`）都会自动透明委托给 Helper 执行；若需强制走本进程本地执行，可设置环境变量 `DEEPSEEK_CODE_CUA_LOCAL=1`。
-- 你只需要在系统设置中为 **DeepSeek Computer Use** 勾选一次「辅助功能」和「屏幕录制」即可，切换终端或重连 SSH 都无需重复授权。
+- 你只需要在系统设置中为 **DeepSeek Computer Use** 勾选一次辅助功能/设备控制与屏幕录制权限即可，切换终端或重连 SSH 都无需重复授权。
+- **重要提示（避免重复授权）**：Helper App 使用本机 ad-hoc 签名，平时只更新 `/usr/local/bin/dcl` 不会影响已授权的 Helper；授权完成后**请勿反复执行 `dcl cua helper install`**（重新生成签名会改变 CDHash，导致 macOS TCC 要求重新开关权限）。若勾选权限后需要让 Helper 立即生效，**仅重启进程即可**：
+  ```bash
+  launchctl kickstart -k "gui/$(id -u)/ai.deepseek.code.computer-use"
+  dcl cua helper status
+  ```
 
 ### 传统方式：直接给当前终端 / Desktop 应用授权
 
@@ -141,19 +146,30 @@ dcl cua setup
 - 操作前请确保本机物理屏幕或屏幕共享会话处于**已登录且未锁屏**状态（不要合盖休眠，也不要仅通过无图形会话的纯 SSH 登录测试 GUI）。
 - 如果希望长时间无人值守运行，可在「系统设置 → 锁定屏幕」中适当延长自动锁定时间，或在终端运行 `caffeinate -di` 防止显示器休眠。
 
-### 第 2 步：授予「辅助功能（Accessibility）」权限
+### 第 2 步：授予「辅助功能（Accessibility / macOS 27 为 Device Control and Data Access）」权限
 用于读取应用控件树（AX 树）并向目标应用投递键鼠事件：
-1. 打开 **系统设置（System Settings） → 隐私与安全性（Privacy & Security） → 辅助功能（Accessibility）**。
-2. 点击左下角 `+` 或在列表中找到**运行 `dcl` 的宿主应用**并打开开关：
-   - 如果你在系统自带终端运行：勾选 **Terminal（终端）**；
-   - 如果你在其他终端/IDE 运行：勾选对应的 **iTerm2 / Warp / Ghostty / WezTerm / Visual Studio Code / Cursor**；
-   - 如果你使用桌面端：勾选 **DeepSeek Code**。
+1. 打开 **系统设置（System Settings） → 隐私与安全性（Privacy & Security）**：
+   - **macOS 26 及更早版本**：进入 **辅助功能（Accessibility）**；
+   - **macOS 27 及以上版本**：该项已更名为 **Device Control and Data Access**（注意不是左侧边栏顶层的 `Accessibility`）。
+2. 在列表中找到并开启对应应用：
+   - **使用 Helper App（推荐）**：开启 **DeepSeek Computer Use.app**；如果列表里尚未出现，可直接把 Finder 中 `~/Applications/DeepSeek Computer Use.app` 拖入列表，或点底部 `+` 后按 `Cmd + Shift + G` 输入 `~/Applications` 选择它；
+   - **传统直接授权**：开启运行 `dcl` 的宿主应用（**Terminal / iTerm2 / Warp / Ghostty / WezTerm / Visual Studio Code / Cursor**）或桌面端 **DeepSeek Code**。
 
-### 第 3 步：授予「屏幕录制与系统音频录制（Screen Recording）」权限
+   ![macOS 27 System Settings：在 Privacy & Security → Device Control and Data Access 中开启 DeepSeek Computer Use.app](../assets/cli/computer-use/macos-device-control-access.jpg)
+
+### 第 3 步：授予「屏幕录制与系统音频录制（Screen & System Audio Recording）」权限
 用于窗口截图（`cua_js` 的 `getScreenshot()`）和全屏截图（`computer_control` 的 `Screenshot`）：
 1. 打开 **系统设置 → 隐私与安全性 → 屏幕录制与系统音频录制（Screen & System Audio Recording）**。
-2. 找到并开启**与第 2 步相同的终端 / IDE / DeepSeek Code 应用**。
-3. **关键步骤：完全退出（`Cmd+Q`）并重新打开该终端/应用**，macOS 才会对新进程生效。
+2. 找到并开启**与第 2 步相同的应用**（使用 Helper App 时开启 **DeepSeek Computer Use.app**）。
+
+   ![macOS System Settings：在 Screen & System Audio Recording 中开启 DeepSeek Computer Use.app](../assets/cli/computer-use/macos-screen-recording.jpg)
+
+3. **关键步骤：重启对应进程使 TCC 权限生效**：
+   - 使用 Helper App：执行 `launchctl kickstart -k "gui/$(id -u)/ai.deepseek.code.computer-use"`（不要重新执行 `helper install`）；
+   - 传统方式：完全退出（`Cmd+Q`）并重新打开该终端/应用。
+4. 首次截图时，macOS 可能会弹出一次性确认窗（允许绕过隐私窗口选择器直接访问屏幕与音频），点击 **Allow** 即可：
+
+   ![macOS 首次截图确认弹窗：点击 Allow 允许 DeepSeek Computer Use 直接访问屏幕与音频](../assets/cli/computer-use/macos-screen-allow-prompt.png)
 
 ### 第 4 步：一键自检与冒烟验证
 重新打开终端后，执行以下命令确认全部就绪：
