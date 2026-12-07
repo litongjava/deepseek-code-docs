@@ -11,7 +11,7 @@ DeepSeek Code 内置两套按需加载（`on-demand`）的桌面自动化工具�
 
 ## 1. 推荐方式：`cua_js`（Accessibility + QuickJS 持久 REPL）
 
-模型加载 `ToolLoad({"names": ["cua_js", "cua_js_reset"]})` 后，可在持久 QuickJS 会话中执行异步 JS；顶层 `var` 变量与 Accessibility `element_index` 快照会跨轮保留，直到调用 `cua_js_reset`。
+模型加载 `ToolLoad({"names": ["cua_js", "cua_js_reset"]})`（或简写 `ToolLoad({"names": ["computer_use"]})` 自动同时加载两者）后，可在持久 QuickJS 会话中执行异步 JS；顶层 `var` 变量与 Accessibility `element_index` 快照会跨轮保留，直到调用 `cua_js_reset`。
 
 > **是否可以执行普通 JS？** 可以。`cua_js` 运行在嵌入式 QuickJS（ES2020+）沙箱中，不限于 `cua.*` 调用——你可以直接执行普通纯 JavaScript（如数组/对象处理、正则、JSON、数学计算、顶层 `await`、跨轮 `var` 状态缓存）。出于安全隔离，沙箱内**没有** Node.js 的 `fs`/`child_process`/`http`/`require` 或浏览器 `window`/`fetch`，唯一可访问的宿主接口是 `cua.*` 与 `nodeRepl.*`。
 
@@ -56,8 +56,8 @@ await app.getScreenshot();
 
 ### TUI 展示与模型输出
 
-- **TUI 交互**：折叠态以 `● #N cua_js(code…) (click to expand)` 预览代码；点击展开后显示完整多行代码与格式化后的纯文本输出。
-- **模型输入**：`cua_js` 的 `function_call_output` 会自动去除 `fresh_vm`、`mime_type: null`、`screenshot_path: null`、`tool_calls` 等空字段与元数据，以干净纯文本返回给模型；有截图时自动附带多模态图片块。
+- **TUI 交互**：折叠态以 `● #N cua_js(code…)` / `● #N computer_control(action)` 预览；点击展开后显示完整多行代码/命令、横线分隔符与纯文本输出。
+- **模型输入**：`cua_js`、`cua_js_reset` 与 `computer_control` 的 `function_call_output` 均会自动去除冗余包装 JSON 与空字段，以干净纯文本返回给模型；有截图时自动附带多模态图片块。
 
 ---
 
