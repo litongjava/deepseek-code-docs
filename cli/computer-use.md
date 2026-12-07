@@ -13,12 +13,16 @@ DeepSeek Code 内置两套按需加载（`on-demand`）的桌面自动化工具�
 
 模型加载 `ToolLoad({"names": ["cua_js", "cua_js_reset"]})` 后，可在持久 QuickJS 会话中执行异步 JS；顶层 `var` 变量与 Accessibility `element_index` 快照会跨轮保留，直到调用 `cua_js_reset`。
 
+> **是否可以执行普通 JS？** 可以。`cua_js` 运行在嵌入式 QuickJS（ES2020+）沙箱中，不限于 `cua.*` 调用——你可以直接执行普通纯 JavaScript（如数组/对象处理、正则、JSON、数学计算、顶层 `await`、跨轮 `var` 状态缓存）。出于安全隔离，沙箱内**没有** Node.js 的 `fs`/`child_process`/`http`/`require` 或浏览器 `window`/`fetch`，唯一可访问的宿主接口是 `cua.*` 与 `nodeRepl.*`。
+
 ### 常用 API
 
-- **应用与窗口**：`cua.listApps()`、`cua.listWindows(app)`、`var app = await cua.getApp(name)`
+- **环境与权限自检**：`await cua.diagnostics()`（一键检查辅助功能权限、屏幕录制权限、锁屏状态与可见窗口数）
+- **应用与窗口**：`cua.listApps()`、`cua.listWindows(app)`、`var app = await cua.getApp(name, { windowId? })`、`await app.listWindows()`
 - **选择性观测**：
-  - `await app.getAXState()`：仅读取 Accessibility 控件树（快、无截图开销）
-  - `await app.getScreenshot()`：抓取窗口截图并自动作为图片块附带给模型
+  - `await app.getAXState()`：仅读取目标窗口作用域的 Accessibility 控件树与控件真实屏幕坐标 `frame=(x,y,w,h)`（快、无截图开销）
+  - `await app.findElements(query)`：按角色、名称或关键字快速筛选匹配元素的 `index` 列表
+  - `await app.getScreenshot()`：抓取窗口截图并自动作为图片块附带给模型（macOS 自动在 `CGWindowListCreateImage` 失败或黑帧时回退到 `/usr/sbin/screencapture -l <wid>`）
 - **控件与键鼠操作**：
   - `await app.click(elementIndex | [x, y])`
   - `await app.setValue(elementIndex, text)`（写后自动回读校验）
@@ -89,12 +93,63 @@ dcl cua call get_app_state --args '{"app":"Notepad","include_screenshot":false}'
 
 ---
 
-## 4. 安全边界与当前限制
+## 4. macOS 桌面操作配置指南（按步骤操作）
+
+在 macOS 上让 DeepSeek Code（`dcl` / `dcd`）正常观察与操作桌面，只需按以下 **4 步** 完成授权并保持桌面解锁：
+
+### 第 1 步：保持 macOS 桌面已解锁（不要锁屏）
+- macOS 在锁屏状态（`CGSSessionScreenIsLocked = true`）下会屏蔽窗口帧渲染并隐藏非活跃窗口，导致截图全黑、部分应用窗口无法枚举。
+- 操作前请确保本机物理屏幕或屏幕共享会话处于**已登录且未锁屏**状态（不要合盖休眠，也不要仅通过无图形会话的纯 SSH 登录测试 GUI）。
+- 如果希望长时间无人值守运行，可在「系统设置 → 锁定屏幕」中适当延长自动锁定时间，或在终端运行 `caffeinate -di` 防止显示器休眠。
+
+### 第 2 步：授予「辅助功能（Accessibility）」权限
+用于读取应用控件树（AX 树）并向目标应用投递键鼠事件：
+1. 打开 **系统设置（System Settings） → 隐私与安全性（Privacy & Security） → 辅助功能（Accessibility）**。
+2. 点击左下角 `+` 或在列表中找到**运行 `dcl` 的宿主应用**并打开开关：
+   - 如果你在系统自带终端运行：勾选 **Terminal（终端）**；
+   - 如果你在其他终端/IDE 运行：勾选对应的 **iTerm2 / Warp / Ghostty / WezTerm / Visual Studio Code / Cursor**；
+   - 如果你使用桌面端：勾选 **DeepSeek Code**。
+
+### 第 3 步：授予「屏幕录制与系统音频录制（Screen Recording）」权限
+用于窗口截图（`cua_js` 的 `getScreenshot()`）和全屏截图（`computer_control` 的 `Screenshot`）：
+1. 打开 **系统设置 → 隐私与安全性 → 屏幕录制与系统音频录制（Screen & System Audio Recording）**。
+2. 找到并开启**与第 2 步相同的终端 / IDE / DeepSeek Code 应用**。
+3. **关键步骤：完全退出（`Cmd+Q`）并重新打开该终端/应用**，macOS 才会对新进程生效。
+
+### 第 4 步：一键自检与冒烟验证
+重新打开终端后，执行以下命令确认全部就绪：
+
+```bash
+# 1. 一键检查辅助功能权限、屏幕录制权限、锁屏状态与可见窗口数
+dcl cua call diagnostics
+
+# 2. 查看当前可见的桌面应用
+dcl cua call list_apps
+```
+
+预期 `diagnostics` 返回中满足：
+- `"accessibility_trusted": true`
+- `"screen_recording_granted": true`
+- `"screen_locked": false`
+- `"ready": true`
+
+确认 `ready: true` 后，即可在 `dcl` 对话中直接让模型测试，例如：
+> 「请用 `cua_js` 打开或连接 TextEdit，观察控件树、输入一段测试文本、截图确认。」
+
+### 常见问题排查
+- **截图全黑**：先看 `dcl cua call diagnostics` 中的 `screen_locked` 和 `screen_recording_granted`。锁屏必黑；刚勾选屏幕录制但未 `Cmd+Q` 重启终端也会黑屏或报错。
+- **找不到已打开的应用窗口**：锁屏状态下系统会隐藏其他窗口；解锁后确认目标应用至少有一个未最小化的窗口。
+- **提示 `Accessibility permission not granted`**：确认授权的是**实际启动 `dcl` 的父终端/IDE 应用**，而不是子 shell（如 `/bin/zsh`）。
+
+---
+
+## 5. 安全边界与当前限制
 
 - **密码管理器拒绝列表**：内置屏蔽 1Password、Bitwarden、KeePass/KeePassXC、LastPass、Dashlane、Enpass、Keychain Access 等，禁止枚举与观测。
 - **UIPI 权限检查（Windows）**：目标窗口进程完整性级别高于当前进程时拒绝投递输入。
 - **平台边界**：
-  - Windows 已在本机完成编译与独立后台桌面/控件树/截图/组合键单测；UWP/Store 应用（如 Windows 11 新版计算器）依赖主桌面 `ApplicationFrameHost`，需在主桌面操作；部分 WinUI3/XAML 画布会忽略后台 `PostMessageW` 鼠标拖拽。
-  - Linux（AT-SPI2 + X11）与 macOS（AXUIElement + CoreGraphics + `CGVirtualDisplay`）已完成代码实现与跨平台契约单测，尚未在对应原生桌面环境真机验收。
+  - **Windows**：已在本机完成编译与独立后台桌面/控件树/截图/组合键单测；UWP/Store 应用（如 Windows 11 新版计算器）依赖主桌面 `ApplicationFrameHost`，需在主桌面操作；部分 WinUI3/XAML 画布会忽略后台 `PostMessageW` 鼠标拖拽。
+  - **macOS**：`cua_js`（AXUIElement + CoreGraphics + `CGVirtualDisplay`）与 `computer_control` 本地截图（原生 `screencapture`）均已支持；需在系统设置中授予终端/宿主**辅助功能（Accessibility）**与**屏幕录制（Screen Recording）**权限。若控制台处于锁屏状态（`CGSSessionScreenIsLocked=true`），截图可能呈纯黑且非活跃窗口不可见，`cua_js` 会在 `notes` 和错误消息中明确提示锁屏状态。
+  - **Linux**：AT-SPI2 + X11 已完成代码实现与跨平台契约单测，尚未在对应原生桌面环境真机验收。
 
 工具审批规则见[权限模式与工具审批](./permissions.md)，其他工具见[内置工具](./tools.md)。
