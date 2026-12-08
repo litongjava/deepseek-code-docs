@@ -1,13 +1,13 @@
 # 远程 MCP 端点
 
-`dcd-server --enable-mcp-server` 把 DeepSeek Code 的内置工具以 MCP 的形式开放给远程客户端，例如 Gemini 网页版的 Developer Mode。远程模型负责规划，工具在运行 `dcd-server` 的电脑上执行：读写文件、运行命令都发生在本机工作区。远程模型消耗的是客户端一侧的额度，`dcd-server` 不调用模型；只有在 `auto` 权限模式下判断某个调用是否需要确认时，会用到已配置的分类模型。
+`dc-server --enable-mcp-server` 把 DeepSeek Code 的内置工具以 MCP 的形式开放给远程客户端，例如 Gemini 网页版的 Developer Mode。远程模型负责规划，工具在运行 `dc-server` 的电脑上执行：读写文件、运行命令都发生在本机工作区。远程模型消耗的是客户端一侧的额度，`dc-server` 不调用模型；只有在 `auto` 权限模式下判断某个调用是否需要确认时，会用到已配置的分类模型。
 
 端点使用 Streamable HTTP 和 OAuth 2.1（授权码 + PKCE）。HTTPS 由前面的隧道或反向代理提供，例如 Cloudflare Tunnel。
 
 ## 启动
 
 ```bash
-dcd-server --enable-mcp-server --mcp-public-url https://mcp.example.com
+dc-server --enable-mcp-server --mcp-public-url https://mcp.example.com
 ```
 
 `--mcp-public-url` 是客户端访问到的地址，用于 OAuth 元数据。不传时从 `X-Forwarded-Proto` 和 `Host` 请求头推断。
@@ -15,20 +15,20 @@ dcd-server --enable-mcp-server --mcp-public-url https://mcp.example.com
 查看要填进客户端的 Client ID 和 Client secret：
 
 ```bash
-dcd-server --print-mcp-client
+dc-server --print-mcp-client
 ```
 
 第一次运行时生成，保存在数据目录的 `mcp/server/client.json`，之后每次打印同一对。
 
 ## 用 Cloudflare Tunnel 开放到公网
 
-`dcd-server` 保持只监听本机，由 `cloudflared` 把公网 HTTPS 转发进来：
+`dc-server` 保持只监听本机，由 `cloudflared` 把公网 HTTPS 转发进来：
 
 ```bash
 cloudflared tunnel --url http://127.0.0.1:30085
 ```
 
-命令会打印一个 `https://<随机名>.trycloudflare.com` 地址，把它作为 `--mcp-public-url` 传给 `dcd-server`。长期使用建议建一个命名隧道并绑定自己的域名，地址就不会每次变化。
+命令会打印一个 `https://<随机名>.trycloudflare.com` 地址，把它作为 `--mcp-public-url` 传给 `dc-server`。长期使用建议建一个命名隧道并绑定自己的域名，地址就不会每次变化。
 
 ## 在 Gemini 网页版中连接
 
@@ -36,7 +36,7 @@ cloudflared tunnel --url http://127.0.0.1:30085
 2. MCP Server URL 填 `https://<公网地址>/api/mcp/code/gemini`。
 3. 展开 Additional settings，填入 `--print-mcp-client` 打印的 Client ID 和 Client secret，点 Next。
 4. 勾选风险确认，点 Connect，在 Google 的账号关联提示里点 Agree and continue。
-5. 浏览器打开授权页：输入 `dcd-server --print-token` 显示的访问令牌，选择开始时的工作区，点 Allow。
+5. 浏览器打开授权页：输入 `dc-server --print-token` 显示的访问令牌，选择开始时的工作区，点 Allow。
 6. 回到 Gemini，确认应用名称后点 Connect。名称不能与已有应用相同。
 
 完成后，Tool schemas 里能看到工具列表，只读工具带有 Read-only 标记。
@@ -92,6 +92,6 @@ Gemini 每次调用工具都会新建一个连接会话。当前工作区和已�
 
 ## 安全
 
-- 端点只接受本服务签发的 OAuth 令牌，`dcd-server` 的访问令牌不能直接调用工具。访问令牌有效期 1 小时，刷新令牌 30 天，刷新时轮换。
+- 端点只接受本服务签发的 OAuth 令牌，`dc-server` 的访问令牌不能直接调用工具。访问令牌有效期 1 小时，刷新令牌 30 天，刷新时轮换。
 - 数据目录只保存令牌的哈希。删除 `mcp/server/grants.json` 即撤销所有已授权的客户端。
 - 只读工具可以按需放行；写文件和运行命令的工具，建议在客户端每次确认，不要一次性全部允许。

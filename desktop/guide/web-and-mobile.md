@@ -1,12 +1,12 @@
 # 在浏览器和手机上使用
 
-DeepSeek Code 可以在桌面、浏览器和手机上使用。界面和引擎可以分开运行。`dcd-server` 在一台电脑或服务器上运行引擎，并直接提供网页界面；之后用任何浏览器、手机浏览器或 Android 应用打开它，看到的是和桌面版相同的会话、项目、模型和工具。
+DeepSeek Code 可以在桌面、浏览器和手机上使用。界面和引擎可以分开运行。`dc-server` 在一台电脑或服务器上运行引擎，并直接提供网页界面；之后用任何浏览器、手机浏览器或 Android 应用打开它，看到的是和桌面版相同的会话、项目、模型和工具。
 
 这样做的好处：
 
-- 模型调用、命令执行和文件读写都发生在运行 `dcd-server` 的机器上，手机只负责显示和输入。
+- 模型调用、命令执行和文件读写都发生在运行 `dc-server` 的机器上，手机只负责显示和输入。
 - 会话保存在服务器的数据目录，换设备继续同一个会话。
-- 桌面版和 `dcd-server` 使用同一种数据目录格式：`global.db` 保存会话清单，`data/sessions/<storage_key>/session.db` 保存各会话历史。升级和备份见[数据维护](../maintenance/data.md)。
+- 桌面版和 `dc-server` 使用同一种数据目录格式：`global.db` 保存会话清单，`data/sessions/<storage_key>/session.db` 保存各会话历史。升级和备份见[数据维护](../maintenance/data.md)。
 
 ## 启动服务器
 
@@ -15,39 +15,39 @@ DeepSeek Code 可以在桌面、浏览器和手机上使用。界面和引擎可
 ```bash
 npm ci
 npm run build
-cargo build --release -p deepseek-code-server --bin dcd-server
+cargo build --release -p deepseek-code-server --bin dc-server
 ```
 
-在仓库目录运行时，`dcd-server` 会自动使用 `dist` 里的网页；放到其他位置时，把网页目录复制到程序旁边的 `web` 目录，或用 `--web-dir` 指定。
+在仓库目录运行时，`dc-server` 会自动使用 `dist` 里的网页；放到其他位置时，把网页目录复制到程序旁边的 `web` 目录，或用 `--web-dir` 指定。
 
 ```bash
-dcd-server
+dc-server
 ```
 
 第一次启动会生成访问令牌并打印出来，同时保存到数据目录的 `server-token` 文件（只有当前用户可读）。以后再查看：
 
 ```bash
-dcd-server --print-token
+dc-server --print-token
 ```
 
 默认只监听本机 `127.0.0.1:30085`。在浏览器打开 `http://127.0.0.1:30085`，输入访问令牌即可进入。
 
-数据目录与桌面版相同（`DEEPSEEK_CODE_DATA_DIR`，默认 `~/.deepseek-code`）。同一个数据目录同一时间只运行桌面版和 `dcd-server` 中的一个。
+数据目录与桌面版相同（`DEEPSEEK_CODE_DATA_DIR`，默认 `~/.deepseek-code`）。同一个数据目录同一时间只运行桌面版和 `dc-server` 中的一个。
 
 ## 让其他设备访问
 
-监听网络地址时，需要选择以下一种方式，否则 `dcd-server` 拒绝启动。推荐使用 HTTPS。
+监听网络地址时，需要选择以下一种方式，否则 `dc-server` 拒绝启动。推荐使用 HTTPS。
 
 **直接提供 HTTPS**，使用 PEM 格式的证书链和私钥：
 
 ```bash
-dcd-server --host 0.0.0.0 --port 8443 --tls-cert cert.pem --tls-key key.pem
+dc-server --host 0.0.0.0 --port 8443 --tls-cert cert.pem --tls-key key.pem
 ```
 
-**由反向代理提供 HTTPS**（如 Caddy、Nginx），`dcd-server` 只监听本机，代理转发到它：
+**由反向代理提供 HTTPS**（如 Caddy、Nginx），`dc-server` 只监听本机，代理转发到它：
 
 ```bash
-dcd-server --behind-https-proxy
+dc-server --behind-https-proxy
 ```
 
 代理需要转发 `Host` 头，并关闭响应缓冲，以便聊天内容逐字显示。Nginx 示例：
@@ -72,12 +72,12 @@ server {
 }
 ```
 
-`Host` 要用 `$http_host`：HTTPS 不在 443 端口时，它带上端口，`dcd-server` 据此确认请求来自本站页面。Nginx 和 `dcd-server` 不在同一台机器时，`dcd-server` 加 `--host <内网地址>`，并只允许 Nginx 所在机器访问该端口。
+`Host` 要用 `$http_host`：HTTPS 不在 443 端口时，它带上端口，`dc-server` 据此确认请求来自本站页面。Nginx 和 `dc-server` 不在同一台机器时，`dc-server` 加 `--host <内网地址>`，并只允许 Nginx 所在机器访问该端口。
 
 **直接使用 HTTP**，适合局域网、Tailscale 等可信网络，或者 HTTPS 由其他设备统一提供的场景：
 
 ```bash
-dcd-server --host 0.0.0.0 --allow-http
+dc-server --host 0.0.0.0 --allow-http
 ```
 
 之后在浏览器打开 `http://<服务器地址>:30085`。启动时会提示令牌以明文传输。浏览器只允许 HTTPS 页面使用部分功能，在 HTTP 页面上：
@@ -96,7 +96,7 @@ dcd-server --host 0.0.0.0 --allow-http
 
 需要让其他网页地址调用接口时，用 `--allow-origin https://example.com` 加入允许列表，可以重复使用。
 
-监控指标接口 `GET /metrics` 默认关闭（未开启时返回 `404`）。需要暴露 Prometheus 文本格式指标时，显式传入 `dcd-server --enable-metrics` 或设置环境变量 `DEEPSEEK_CODE_ENABLE_METRICS=1`。
+监控指标接口 `GET /metrics` 默认关闭（未开启时返回 `404`）。需要暴露 Prometheus 文本格式指标时，显式传入 `dc-server --enable-metrics` 或设置环境变量 `DEEPSEEK_CODE_ENABLE_METRICS=1`。
 
 想让 Gemini 网页版等远程 MCP 客户端调用本机工具，见[远程 MCP 端点](./remote-mcp.md)。
 
@@ -180,9 +180,9 @@ Windows 可在同一份工作树中分两步执行：先在 WSL 中运行 `bash 
 
 ## 常见问题
 
-**登录页提示无法连接服务器**：确认 `dcd-server` 正在运行，地址和端口正确，手机与服务器网络互通。使用自签名证书时，先在手机上信任该证书。
+**登录页提示无法连接服务器**：确认 `dc-server` 正在运行，地址和端口正确，手机与服务器网络互通。使用自签名证书时，先在手机上信任该证书。
 
-**提示访问令牌不正确**：在服务器上运行 `dcd-server --print-token`，复制完整内容，不要带空格。
+**提示访问令牌不正确**：在服务器上运行 `dc-server --print-token`，复制完整内容，不要带空格。
 
 **聊天内容一次性出现，而不是逐字显示**：检查反向代理是否缓冲了响应。
 

@@ -12,7 +12,7 @@ dcl im login wechat
 dcl im login wechat --name "工作号"
 ```
 
-Desktop 端也可以在 **设置 → IM 集成 → 微信 → 二维码登录** 直接扫描 SVG 二维码完成绑定；CLI、Desktop、`dcd-server` 共用 `~/.deepseek-code/state/im/state.json`。
+Desktop 端也可以在 **设置 → IM 集成 → 微信 → 二维码登录** 直接扫描 SVG 二维码完成绑定；CLI、Desktop、`dc-server` 共用 `~/.deepseek-code/state/im/state.json`。
 
 ### 给已登录账号设置备注名
 

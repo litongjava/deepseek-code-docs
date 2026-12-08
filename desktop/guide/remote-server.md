@@ -1,6 +1,6 @@
 # 自建远程中继服务（Cloudflare Workers）
 
-通过独立仓库 [`io-nexus/deepseek-remote-server`](https://github.com/io-nexus/deepseek-remote-server)，可以在 **Cloudflare Workers + Durable Objects** 上零 VPS 部署一套自己的 `ds-harness-remote` 协议中继服务器，实现跨局域网、端到端 **Noise IK** 加密远程连接 `dcd-server` / `ds-go` / `ds-harness`。
+通过独立仓库 [`io-nexus/deepseek-remote-server`](https://github.com/io-nexus/deepseek-remote-server)，可以在 **Cloudflare Workers + Durable Objects** 上零 VPS 部署一套自己的 `ds-harness-remote` 协议中继服务器，实现跨局域网、端到端 **Noise IK** 加密远程连接 `dc-server` / `ds-go` / `ds-harness`。
 
 ## 架构概览
 
@@ -60,18 +60,18 @@ npm run deploy
 
 ## 三、将本机 / 服务器连接到 `deepseek-remote-server`
 
-### 1. 使用 `dcd-server` 连接
+### 1. 使用 `dc-server` 连接
 
-`dcd-server` 已集成 `deepseek-code-remote-host`，可通过命令行参数或 `DS_REMOTE_*` 环境变量注册到自建中继：
+`dc-server` 已集成 `deepseek-code-remote-host`，可通过命令行参数或 `DS_REMOTE_*` 环境变量注册到自建中继：
 
 ```bash
-dcd-server \
+dc-server \
   --host 127.0.0.1 \
   --port 30085 \
   --remote-server https://deepseek-remote-server.deepseek-code.app \
   --remote-email "owner@example.com" \
   --remote-password "<你的 DS_SERVER_PASSWORD>" \
-  --remote-name "my-dcd-server"
+  --remote-name "my-dc-server"
 ```
 
 ### 2. 使用 `ds-go` 连接（适配手机端 DS Go Flutter App）

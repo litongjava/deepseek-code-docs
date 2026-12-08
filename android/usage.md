@@ -67,13 +67,13 @@ node -e 'console.log("Hello from Android")'
 需要电脑上的项目和工具时，先在电脑启动服务器：
 
 ```bash
-dcd-server --host 0.0.0.0 --port 8443 --tls-cert cert.pem --tls-key key.pem
+dc-server --host 0.0.0.0 --port 8443 --tls-cert cert.pem --tls-key key.pem
 ```
 
 在另一个终端查询同一数据目录的令牌：
 
 ```bash
-dcd-server --print-token
+dc-server --print-token
 ```
 
 手机用户菜单选择“连接服务器”，填写可访问的 HTTPS 地址与令牌。正式包使用 HTTPS；证书须被手机信任。完整服务器构建、反向代理和网络说明见[在浏览器和手机上使用](../desktop/guide/web-and-mobile.md)。
@@ -86,4 +86,4 @@ USB 调试时，可把电脑回环端口转发给手机：
 adb reverse tcp:39085 tcp:30085
 ```
 
-电脑以默认参数启动 `dcd-server`，手机调试包连接 `http://127.0.0.1:39085` 并填写该服务器令牌。这是调试流程，日常远程使用采用 HTTPS。
+电脑以默认参数启动 `dc-server`，手机调试包连接 `http://127.0.0.1:39085` 并填写该服务器令牌。这是调试流程，日常远程使用采用 HTTPS。

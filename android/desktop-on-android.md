@@ -85,13 +85,13 @@ node -e 'console.log("Ubuntu tools ready")'
 应用也支持将界面连接到电脑上的引擎。电脑执行：
 
 ```bash
-dcd-server --host 0.0.0.0 --port 8443 --tls-cert cert.pem --tls-key key.pem
+dc-server --host 0.0.0.0 --port 8443 --tls-cert cert.pem --tls-key key.pem
 ```
 
 另开终端查询令牌：
 
 ```bash
-dcd-server --print-token
+dc-server --print-token
 ```
 
 在手机菜单选择“连接服务器”并填写地址与令牌。此时引擎、命令和文件读写运行在电脑上；选择“在本机运行”即可恢复手机本地工作流。具体连接步骤见[首次使用](./usage.md#连接服务器)。

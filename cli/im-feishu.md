@@ -59,4 +59,4 @@
 { "action": "send", "channel": "feishu", "chat_id": "oc_xxxxxxxx", "text": "构建完成。" }
 ```
 
-Desktop / `dcd-server` 的回调入口是 `POST /api/im/webhook/feishu`，不会转发给独立运行的 CLI。不再使用飞书渠道时，可在终端运行 `dcl im disconnect feishu`。
+Desktop / `dc-server` 的回调入口是 `POST /api/im/webhook/feishu`，不会转发给独立运行的 CLI。不再使用飞书渠道时，可在终端运行 `dcl im disconnect feishu`。

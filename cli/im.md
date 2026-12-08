@@ -2,10 +2,10 @@
 
 DeepSeek Code 提供**双模 IM 集成方案**：
 
-1. **纯 Rust 内置标准渠道（`crates/im`）**：零外部进程，直接在 `dcl`、`dcd`（Desktop）、`dcd-server` 进程内运行，内置 **微信（WeChat iLink）、飞书（Feishu）、Lark、钉钉（DingTalk）、Telegram、Slack、QQ** 七个渠道，全部遵守统一的 `ImChannel` 能力标准。
-2. **外部全渠道扩展（`dsh-im`）**：在 `dsh-im` 中新增 `deepseek-code` 后端适配器（`DeepSeekCodeApiProxy`），无需改动 Rust 协议即可通过 `dcd-server` / Desktop Bridge 接入 WhatsApp、Discord、Matrix、iMessage、企业微信等其余渠道。
+1. **纯 Rust 内置标准渠道（`crates/im`）**：零外部进程，直接在 `dcl`、`dcd`（Desktop）、`dc-server` 进程内运行，内置 **微信（WeChat iLink）、飞书（Feishu）、Lark、钉钉（DingTalk）、Telegram、Slack、QQ** 七个渠道，全部遵守统一的 `ImChannel` 能力标准。
+2. **外部全渠道扩展（`dsh-im`）**：在 `dsh-im` 中新增 `deepseek-code` 后端适配器（`DeepSeekCodeApiProxy`），无需改动 Rust 协议即可通过 `dc-server` / Desktop Bridge 接入 WhatsApp、Discord、Matrix、iMessage、企业微信等其余渠道。
 
-所有内置渠道的状态与凭据统一保存在共享目录 `<DEEPSEEK_CODE_DATA_DIR>/state/im/state.json`（默认 `~/.deepseek-code/state/im/state.json`，`0o600` 原子写入），`dcl`、`dcd`、`dcd-server` 三端自动共享登录态。
+所有内置渠道的状态与凭据统一保存在共享目录 `<DEEPSEEK_CODE_DATA_DIR>/state/im/state.json`（默认 `~/.deepseek-code/state/im/state.json`，`0o600` 原子写入），`dcl`、`dcd`、`dc-server` 三端自动共享登录态。
 
 在 `dcl` 交互界面输入 `/im` 可查看各渠道的登录状态和接入指引列表，`/im <渠道>`（如 `/im slack`、`/im qq`）显示该渠道的接入步骤，`/im slack manifest` 打印 Slack 应用清单。`/im` 只读取状态，登录仍在终端用 `dcl im login` 完成。
 
@@ -124,13 +124,13 @@ dcl im login qq --app-id 102xxxxxx --app-secret xxx
 dcl im
 ```
 
-Telegram、Slack、QQ 与微信一样**无需公网 IP**，并支持**运行中热加载**新登录的账号；飞书、Lark、钉钉的入站事件可通过 Desktop / `dcd-server` 的 `/api/im/webhook/{platform}` 接收。
+Telegram、Slack、QQ 与微信一样**无需公网 IP**，并支持**运行中热加载**新登录的账号；飞书、Lark、钉钉的入站事件可通过 Desktop / `dc-server` 的 `/api/im/webhook/{platform}` 接收。
 
 ---
 
 ## 5. 内置 `ImNotify` 主动推送工具
 
-所有 `deepseek-code` 会话（CLI、Desktop、`dcd-server`、定时任务）都内置了 **`ImNotify`** 工具，Agent 可以主动向你选定的 IM 平台和用户推送消息或本地文件：
+所有 `deepseek-code` 会话（CLI、Desktop、`dc-server`、定时任务）都内置了 **`ImNotify`** 工具，Agent 可以主动向你选定的 IM 平台和用户推送消息或本地文件：
 
 1. **查看可推送目标**：
    ```json
@@ -156,9 +156,9 @@ Telegram、Slack、QQ 与微信一样**无需公网 IP**，并支持**运行中�
 
 ---
 
-## 6. Desktop（`dcd`）与 `dcd-server` HTTP 接口
+## 6. Desktop（`dcd`）与 `dc-server` HTTP 接口
 
-`dcd` 和 `dcd-server` 启动时会自动初始化单例 `ImRuntime`，并暴露以下接口：
+`dcd` 和 `dc-server` 启动时会自动初始化单例 `ImRuntime`，并暴露以下接口：
 
 | 方法与路径 | 说明 |
 |---|---|
@@ -176,11 +176,11 @@ Desktop 设置面板（**IM 集成 → 微信 → 二维码登录**）已直接�
 
 ## 7. 外部全渠道扩展：`dsh-im` 接入 `deepseek-code`
 
-如需使用 WhatsApp、Discord、Matrix、iMessage、企业微信等其余渠道，可直接通过 `dsh-im` 新增的 `deepseek-code` 后端连接 `dcd-server`：
+如需使用 WhatsApp、Discord、Matrix、iMessage、企业微信等其余渠道，可直接通过 `dsh-im` 新增的 `deepseek-code` 后端连接 `dc-server`：
 
 ```bash
-# 1. 启动无界面 dcd-server（例如监听 30085 端口）
-dcd-server --port 30085 --access-token my-secret-token
+# 1. 启动无界面 dc-server（例如监听 30085 端口）
+dc-server --port 30085 --access-token my-secret-token
 
 # 2. 在 dsh-im 仓库中测试连通性
 cd ../dsh-im

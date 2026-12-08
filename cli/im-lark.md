@@ -62,7 +62,7 @@ dcl im login lark --app-id "$LARK_APP_ID" --app-secret "$LARK_APP_SECRET" --name
 2. **先在机器人单聊中发送 `/help`**。收到命令列表说明收消息和发回复两条路径都通了，这一步不需要模型。再发「你好」验证模型回复。群聊默认需要 @ 机器人。
 3. 如果 `/help` 也没回，先检查监听终端有无连接或发送错误，再检查开放平台中的长连接、`im.message.receive_v1` 订阅、收发权限和已发布版本。如果只有普通消息不回，优先检查 `dcl im run` 使用的模型配置和终端错误。
 
-- **Webhook 回调入口**（仅 Desktop / `dcd-server`；不转发给单独运行的 CLI）：
+- **Webhook 回调入口**（仅 Desktop / `dc-server`；不转发给单独运行的 CLI）：
   - Lark：`POST http://<host>:<port>/api/im/webhook/lark`
 - **主动推送（`ImNotify`）**：配置完成后，任意 `deepseek-code` 会话可直接通过 `ImNotify` 向指定 `chat_id` 推送消息：
   ```json

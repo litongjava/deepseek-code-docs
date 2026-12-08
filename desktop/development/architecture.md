@@ -16,7 +16,7 @@ React 前端（Tauri WebView 或普通浏览器）
 开发时：Vite :5200 提供页面，WebSocket :5201 提供热更新。
 ```
 
-Desktop 与 `dcd-server` 将所有会话回合放在同一个 Rust Bridge 进程内并发执行，不按会话派生持久 Worker 进程（`src-tauri/worker/` 仅用于电脑操作辅助，区别于 CLI 交互模式的[会话 Worker 与进程模型](/cli/session-worker-and-processes)）。
+Desktop 与 `dc-server` 将所有会话回合放在同一个 Rust Bridge 进程内并发执行，不按会话派生持久 Worker 进程（`src-tauri/worker/` 仅用于电脑操作辅助，区别于 CLI 交互模式的[会话 Worker 与进程模型](/cli/session-worker-and-processes)）。
 
 ## 启动握手：端口与密钥
 
@@ -88,11 +88,11 @@ Rust 命令接收 `tauri::ipc::Request`，从 `InvokeBody::Raw` 读取字节。�
 
 后台定时刷新使用 `startVisiblePolling`：上一次请求完成后才开始计时，页面隐藏时暂停，可见时立即刷新一次，适合面板状态这类轮询。
 
-Desktop、移动端和 `dcd-server` 使用同一个 Tokio 运行时配置，工作线程栈为 16 MiB。工具调用会嵌套较深的异步调用，这个大小在代码中显式设置，直接运行构建产物时同样生效。
+Desktop、移动端和 `dc-server` 使用同一个 Tokio 运行时配置，工作线程栈为 16 MiB。工具调用会嵌套较深的异步调用，这个大小在代码中显式设置，直接运行构建产物时同样生效。
 
 ## 鉴权和跨域
 
-Bridge 创建时生成随机 API Key。受保护接口接受 `Authorization: Bearer ...` 或 `x-api-key`。系统状态等少量接口公开，不需要 Key。`GET /metrics` 监控指标接口默认关闭（返回 `404`），仅在设置 `DEEPSEEK_CODE_ENABLE_METRICS=1` 或使用 `dcd-server --enable-metrics` 启动时开放，基于标准库原子计数直接输出 Prometheus 文本格式，不引入第三方 Prometheus/protobuf 运行时依赖。
+Bridge 创建时生成随机 API Key。受保护接口接受 `Authorization: Bearer ...` 或 `x-api-key`。系统状态等少量接口公开，不需要 Key。`GET /metrics` 监控指标接口默认关闭（返回 `404`），仅在设置 `DEEPSEEK_CODE_ENABLE_METRICS=1` 或使用 `dc-server --enable-metrics` 启动时开放，基于标准库原子计数直接输出 Prometheus 文本格式，不引入第三方 Prometheus/protobuf 运行时依赖。
 
 桌面前端使用 IPC 获取 Key 后写入请求层读取的 `bridge_api_key`。普通浏览器没有同样的自动获取能力，也不自动共享桌面 WebView 的存储。
 
@@ -100,7 +100,7 @@ Bridge 的允许来源列表包含 `http://127.0.0.1:5200` 与 `http://localhost
 
 ## 从手机和其他电脑访问
 
-桌面版的 Bridge 只监听 `127.0.0.1`，供本机窗口使用。需要从手机或其他电脑访问时，运行 `dcd-server`：它启动同一个 Bridge，并提供网页界面、访问令牌登录和来源校验，见[在浏览器和手机上使用](../guide/web-and-mobile.md)。部署本文档站不需要开放 Rust Bridge。
+桌面版的 Bridge 只监听 `127.0.0.1`，供本机窗口使用。需要从手机或其他电脑访问时，运行 `dc-server`：它启动同一个 Bridge，并提供网页界面、访问令牌登录和来源校验，见[在浏览器和手机上使用](../guide/web-and-mobile.md)。部署本文档站不需要开放 Rust Bridge。
 
 ## 排错顺序
 

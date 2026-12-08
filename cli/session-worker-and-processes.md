@@ -8,7 +8,7 @@ DeepSeek Code **不是**简单的“1 个 Worker = 1 个 Session = 1 个 PID”�
 |---|---|---|---|
 | **CLI 交互模式（`dcl` REPL）** | `McpHost::RemoteWorker` ⇄ `McpHost::Resident` | 逻辑上 **1 个活跃会话最多绑定 1 个持久 Worker**；Worker 活跃时共有 **3 个关联进程 PID**，Worker 空闲停止后只剩 **1 个**前台 PID | 前台终端与执行宿主分离；同一前台 PID 可通过 `/resume`、`/new` 切换不同会话 |
 | **CLI 非交互模式（`dcl -p` / `query` / `agent`）** | `McpHost::Local` | **1 次执行 = 1 个进程 PID** | 不拉起持久 Worker，直接在当前 `dcl` 进程内执行工具循环与 MCP，完成后退出 |
-| **Desktop 桌面端（`dcd` / `dcd-server`）** | 同进程内并发执行 | 所有会话共享**同一个 Desktop / Bridge 进程 PID** | 各会话回合作为异步任务在进程内运行，不按会话派生持久 Worker；`src-tauri/worker/` 是电脑操作（computer-use）辅助进程，不是会话 Worker |
+| **Desktop 桌面端（`dcd` / `dc-server`）** | 同进程内并发执行 | 所有会话共享**同一个 Desktop / Bridge 进程 PID** | 各会话回合作为异步任务在进程内运行，不按会话派生持久 Worker；`src-tauri/worker/` 是电脑操作（computer-use）辅助进程，不是会话 Worker |
 
 ---
 

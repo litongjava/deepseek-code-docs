@@ -58,7 +58,7 @@ const response = await fetch('/api/providers');
 console.log('HTTP 状态：', response.status);
 ```
 
-预期为 200。供应商配置由 Rust 保存到本地文件。生产构建没有此开发代理：Tauri 通过原生初始化获取 Bridge Key；浏览器和手机连接 `dcd-server`，用访问令牌登录，见[在浏览器和手机上使用](../guide/web-and-mobile.md)。
+预期为 200。供应商配置由 Rust 保存到本地文件。生产构建没有此开发代理：Tauri 通过原生初始化获取 Bridge Key；浏览器和手机连接 `dc-server`，用访问令牌登录，见[在浏览器和手机上使用](../guide/web-and-mobile.md)。
 
 ### 5. 验证聊天流
 
@@ -103,7 +103,7 @@ dsb attach --endpoint http://127.0.0.1:9222 --url http://127.0.0.1:5200/
 
 新增原生命令时，如果浏览器也需要，在 Bridge 增加路由，再在适配层登记对应的 HTTP 调用，返回值保持与 Tauri 命令一致。判断某个按钮能否在浏览器运行，看它最终调用的是 Bridge 接口还是只登记了桌面实现。
 
-用浏览器验证完整流程时，可以直接启动 `dcd-server` 并用独立的数据目录，见[在浏览器和手机上使用](../guide/web-and-mobile.md)。
+用浏览器验证完整流程时，可以直接启动 `dc-server` 并用独立的数据目录，见[在浏览器和手机上使用](../guide/web-and-mobile.md)。
 
 ## 结束本地调试
 
