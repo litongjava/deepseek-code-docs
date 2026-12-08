@@ -187,3 +187,13 @@ Windows 可在同一份工作树中分两步执行：先在 WSL 中运行 `bash 
 **聊天内容一次性出现，而不是逐字显示**：检查反向代理是否缓冲了响应。
 
 **打开页面是白屏**：在浏览器开发者工具的 Network 中查看 `/assets/` 下的文件。返回 403 时，检查反向代理是否用 `$http_host` 转发了 `Host` 头。
+
+**无桌面 Linux 服务器编译报错缺 GTK / WebKit**：请使用独立无头 crate 构建 `cargo build --release -p deepseek-code-server --bin dc-server`（零 Tauri / GTK 依赖），不要构建 `deepseek-code-desktop`。
+
+**监听 `0.0.0.0` 被拒绝启动**：`dc-server` 绑定非本机地址时默认强制 HTTPS（`--tls-cert`/`--tls-key` 或 `--behind-https-proxy`）；仅在可信内网调试时显式加 `--allow-http`（明文 HTTP 下浏览器的剪贴板和麦克风权限会被禁用）。
+
+**单独复制 `dc-server` 二进制后访问网页 404**：`dc-server` 默认查找二进制同级 `web/` 或当前目录 `./dist`，需一并复制 `npm run build` 生成的前端产物，或通过 `--web-dir <目录>` 指定路径。
+
+**与桌面版 `dcd` 同时启动导致数据库锁冲突**：两者共用 `~/.deepseek-code`（或 `DEEPSEEK_CODE_DATA_DIR`），同一数据目录同一时间只能运行其中一个。
+
+**本机 `curl` 调试 `127.0.0.1:30085` 卡住或 502**：终端若配置了 `http_proxy` / `https_proxy`，需加 `--noproxy '*'` 绕过代理。

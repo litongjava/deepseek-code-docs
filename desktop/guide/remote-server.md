@@ -115,3 +115,28 @@ ds-go \
    - **邮箱**：`DS_SERVER_ACCOUNT`
    - **密码**：`DS_SERVER_PASSWORD`
 3. 登录后在 **DS Remote** 列表点击对应主机，核对首次连接的 12 位指纹并点击 **信任并连接**，即可通过端到端 Noise IK 加密通道跨网远程操控。
+
+---
+
+## 五、常见部署坑与排查
+
+1. **登录接口返回 `HTTP 503 {"error":"SERVER_NOT_CONFIGURED"}`**
+   - **原因**：未配置 `DS_SERVER_PASSWORD`，或将其配为 Plaintext 变量后在 Git 自动部署（`npx wrangler deploy`）时被覆盖清空。
+   - **解决**：确保仓库内 `wrangler.toml` 已开启 `keep_vars = true`，并在 Cloudflare Worker 的 **Settings → Variables and Secrets** 中将 `DS_SERVER_ACCOUNT` 设为 **Text**、`DS_SERVER_PASSWORD` 设为 **Secret** 后保存部署。
+   - **验证**：执行 `curl -i -X POST https://<你的域名>/api/v1/auth/login -H 'content-type: application/json' -d '{}'`，返回 `401 {"error":"AUTH_INVALID"}` 即表示服务端变量已生效（不再是 `503`）。
+
+2. **Cloudflare 控制台添加变量报错 `Another variable with this name already exists in this worker`**
+   - **原因**：`wrangler.toml` 的 `[vars]` 段落里已经声明了同名占位符，Cloudflare 不允许在控制台重复添加同名变量/Secret。
+   - **解决**：从 `wrangler.toml` 的 `[vars]` 中删除该占位符并重新推送后，再在控制台添加。
+
+3. **手机端登录成功，但远程主机列表为空**
+   - **原因**：`GET /api/v1/devices` 返回的设备描述缺少 `membershipId` 字段，手机端 `dsh_remote` 客户端会将其过滤掉。
+   - **解决**：确认 `deepseek-remote-server` 已更新到包含 `membershipId` 的最新版本（`src/hub.ts`），并在主机端确认日志出现 `online on https://...`。
+
+4. **连上后空闲约 10 秒就报 `CONNECTION_NOT_FOUND` 或频繁断开**
+   - **原因**：Cloudflare Durable Objects 的 WebSocket Hibernation 在空闲约 10 秒后会休眠并清空 JS 内存中的 `Map`。如果活跃连接表 `links` 或会话 `sessions` 只存在内存里，休眠唤醒后转发下一帧就会报 `CONNECTION_NOT_FOUND`。
+   - **解决**：更新 `deepseek-remote-server` 到最新版本（已将 `links` 与 `sessions` 持久化到 `ctx.storage`）。
+
+5. **服务端重新部署后，主机端没有断连提示或一直 2 秒死循环重连**
+   - **原因**：早期版本未启用定期 `ping` 心跳，且未处理服务端 `error` / `Close(4001)` 帧，导致旧 `access_token` 失效后未自动重新登录。
+   - **解决**：更新 `dc-server` / `ds-go`（包含新版 `deepseek-code-remote-host`），支持 25 秒心跳检测、详细断连原因日志与 `4001` 自动清凭证重登。
