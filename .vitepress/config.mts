@@ -33,6 +33,7 @@ export default defineConfig({
         { text: '安装客户端', link: '/desktop/guide/installation' },
         { text: '从源码运行', link: '/desktop/guide/quick-start' },
         { text: '在浏览器和手机上使用', link: '/desktop/guide/web-and-mobile' },
+        { text: '自建远程中继服务（Cloudflare）', link: '/desktop/guide/remote-server' },
         { text: '远程 MCP 端点', link: '/desktop/guide/remote-mcp' }
       ] },
       { text: '配置', collapsed: false, items: [
