@@ -15,7 +15,7 @@ DeepSeek Code 可以在桌面、浏览器和手机上使用。界面和引擎可
 ```bash
 npm ci
 npm run build
-cargo build --release -p deepseek-code-desktop --bin dcd-server
+cargo build --release -p deepseek-code-server --bin dcd-server
 ```
 
 在仓库目录运行时，`dcd-server` 会自动使用 `dist` 里的网页；放到其他位置时，把网页目录复制到程序旁边的 `web` 目录，或用 `--web-dir` 指定。
