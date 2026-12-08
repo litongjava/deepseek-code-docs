@@ -18,13 +18,14 @@ DeepSeek Code 内置两套按需加载（`on-demand`）的桌面自动化工具�
 ### 常用 API
 
 - **环境与权限自检**：`await cua.diagnostics()`（一键检查辅助功能权限、屏幕录制权限、锁屏状态与可见窗口数）
-- **应用与窗口**：`cua.listApps()`、`cua.listWindows(app)`、`var app = await cua.getApp(name, { windowId? })`、`await app.listWindows()`
+- **应用与窗口**：`cua.listApps()`（返回 `{ apps: [...] }`）、`cua.listWindows(app)`（返回 `{ windows: [...] }`）、`var app = await cua.getApp(name, { windowId? })`、`await app.listWindows()`（若缓存的 `windowId` 关闭或失效，会自动回退到该应用当前可见窗口）
+- **等待与延时**：`await cua.sleep(ms)`（沙箱同样兼容全局 `setTimeout`）与 `await app.waitForSettledState({ settleMs: 150 })`
 - **选择性观测**：
   - `await app.getAXState({ disableDiffing? })`：读取目标窗口作用域的 Accessibility 控件树与控件真实屏幕坐标 `frame=(x,y,w,h)`；连续调用同一窗口默认返回增量 Diff（传 `{ disableDiffing: true }` 可强制全量）
-  - `await app.findElements(query)`：按角色、名称或关键字快速筛选匹配元素的 `index` 列表
-  - `await app.getScreenshot()`：抓取窗口截图并自动作为图片块附带给模型（macOS 自动在 `CGWindowListCreateImage` 失败或黑帧时回退到 `/usr/sbin/screencapture -l <wid>`）
+  - `await app.findElements(query)`：始终在完整 AX 树中按角色、名称、文本值或关键字快速筛选匹配元素的 `index` 列表
+  - `await app.getScreenshot()`：抓取窗口截图并自动作为图片块附带给模型，且**不会清空同一窗口已缓存的 AX 元素索引**（macOS 自动在 `CGWindowListCreateImage` 失败或黑帧时回退到 `/usr/sbin/screencapture -l <wid>`）
   - `await app.getAXStateAndScreenshot()`：一次调用同时返回 AX 树与窗口截图
-- **内置 `computer-use` Skill**：随附于 `skills/bundled/computer-use/`（含 `SKILL.md`、`references/api.md`、`references/guidance.md`、`references/confirmations.md`），提供完整 TypeScript API 契约、AX 优先工作流与高风险操作确认边界。
+- **内置 `computer-use` Skill**：默认启用（`user` 状态），随附于 `skills/bundled/computer-use/`（含 `SKILL.md`、`references/api.md`、`references/guidance.md`、`references/confirmations.md`）。当模型通过 `ToolLoad` 加载 `cua_js` / `computer_use` 时，引擎会自动附带 `<system-reminder>` 提醒模型先加载该 Skill 以获取完整 API 契约、AX 优先工作流与高风险操作确认边界。
 - **控件与键鼠操作**：
   - `await app.click(elementIndex | [x, y])`
   - `await app.setValue(elementIndex, text)`（写后自动回读校验）
