@@ -4,9 +4,20 @@
 
 ## 架构概览
 
-- **无服务器、免费额度够用**：使用 Cloudflare Workers + Durable Objects（SQLite 存储）+ WebSocket Hibernation API。
+- **无服务器、零运维**：使用 Cloudflare Workers + Durable Objects（SQLite 存储）+ WebSocket Hibernation API；活跃连接与会话均已持久化到 DO Storage，休眠唤醒不丢连接。
 - **端到端加密**：客户端与主机之间使用 `Noise_IK_25519_ChaChaPoly_SHA256` 握手与加密，中继服务器无法解密任何业务消息或代码内容。
 - **传输策略**：默认配置 `stun:stun.cloudflare.com:3478`（支持 WebRTC P2P 公网打洞），遇严格对称 NAT 时自动回落到 **Noise 加密 WebSocket Relay**；也支持按需接入 **Cloudflare Realtime TURN Server**（每月 1 TB 免费流量）。
+
+## 适用场景与选型建议
+
+| 维度 | Cloudflare Workers + DO | 自建 VPS（常驻中继进程） |
+| :--- | :--- | :--- |
+| **运维成本** | 极低（免 VPS、免证书、Git 自动部署） | 需准备 VPS + Nginx/Caddy 反代 HTTPS |
+| **国内网络延迟** | 偏高（免费版通常绕新加坡/美西，走 WS Relay 来回约 150–300ms，晚高峰可能抖动） | 极低（国内/香港/日本节点直连 20–60ms） |
+| **计费与配额** | 按请求/消息帧计次（免费版 10 万次/天，高频流式输出较快消耗配额） | 按带宽计费，不限消息帧次数 |
+| **适用场景** | 个人轻度使用、海外网络、或配合 WebRTC P2P / TURN（DO 只做信令） | 国内主力日常使用、团队多人协作、长时间高频流式对话 |
+
+> 协议完全通用：`dc-server`、`ds-go` 与手机端只依赖标准 `https://<你的域名>` 接口，日后可在 Cloudflare Workers 与自建 VPS 之间无缝切换。
 
 ---
 
@@ -28,6 +39,8 @@
 | `CF_TURN_API_TOKEN` | Secret | 否 | Cloudflare **Realtime → TURN Server** 的 API Token |
 | `DS_SERVER_TURN_URLS` | Text | 否 | 自建 `coturn` 地址（可选） |
 | `DS_SERVER_TURN_SECRET` | Secret | 否 | 自建 `coturn` 共享密钥（可选） |
+
+> **注意**：`DS_SERVER_PASSWORD` 必须选 **Secret** 类型；仓库内 `wrangler.toml` 已启用 `keep_vars = true`，后续 Git 自动部署不会覆盖你在控制台配置的环境变量。如果登录接口返回 `503 {"error":"SERVER_NOT_CONFIGURED"}`，请检查上述两项是否已保存并重新部署。
 
 4. （可选）在 **Settings → Domains & Routes** 绑定自定义域名，例如 `deepseek-remote-server.deepseek-code.app`。
 5. 部署完成后验证健康检查接口：
