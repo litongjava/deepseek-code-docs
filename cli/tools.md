@@ -182,10 +182,11 @@ dcl tasks import-plan --workspace <项目目录> --session <会话 UUID> --plan 
 - 只开按需：默认不加载；模型用 `ToolLoad` 加载后，从下一次请求开始可以调用。
 - 两个都关：目录中不列出，加载和直接调用都会被拒绝。
 
-默认只有这些核心工具两个开关都打开：`Bash`、`Read`、`Write`、`Edit`、`Grep`、`Glob`、`Skill`、`ToolLoad`、`AskUserQuestion`、`EnterPlanMode`、`ExitPlanMode`、`TaskGet`、`TaskStop`、`TodoRead`、`TodoWrite`、`WebSearch`（`MultiEdit` 已合并进 `Edit`）。对于**新建会话**，dcl 还会按首个模型所属家族自动锁定本次会话的默认编辑工具档位（未在 `customization.json` / `/tools` 显式覆盖时生效）：
+默认只有这些核心工具两个开关都打开：`Bash`、`Read`、`FileEdit`（统一代表 `ApplyPatch` / `Edit` + `Write`）、`Grep`、`Glob`、`Skill`、`ToolLoad`、`AskUserQuestion`、`EnterPlanMode`、`ExitPlanMode`、`TaskGet`、`TaskStop`、`TodoRead`、`TodoWrite`、`WebSearch`（`MultiEdit` 已合并进 `Edit`）。对于**新建会话**，dcl 会按首个模型所属家族自动锁定本次会话的默认编辑工具档位（未在 `customization.json` 中显式覆写单个成员工具时生效）：
 
-- **OpenAI 家族模型**（`gpt*`、`chatgpt*`、`codex*`、`o1`/`o3`/`o4`）：默认常驻 `ApplyPatch`，对模型隐藏 `Edit` 和 `Write`（既不在常驻列表也不在 `ToolLoad` 目录，直接调用会被拒绝）。
-- **其他模型**：默认常驻 `Edit` 和 `Write`，对模型隐藏 `ApplyPatch`。
+- **OpenAI 家族模型**（`gpt*`、`chatgpt*`、`codex*`、`o1`/`o3`/`o4`）：`FileEdit` 自动展开为 `ApplyPatch`，对模型隐藏 `Edit` 和 `Write`（既不在常驻列表也不在 `ToolLoad` 目录，直接调用会被拒绝）。
+- **其他模型**：`FileEdit` 自动展开为 `Edit` 和 `Write`，对模型隐藏 `ApplyPatch`。
+- **统一配置与恢复自动**：在 `/tools`、`/mode` 与 Desktop 工具页中，上述三个编辑工具合并显示为 **`FileEdit`**。修改 `FileEdit` 的“启用”/“按需加载”开关会自动清理旧的 `ApplyPatch`/`Edit`/`Write` 单工具覆写，并应用到当前模型档位选中的工具；恢复为默认（两个开关都开）后会移除显式条目，交回按模型自动选择。需要针对单个具体工具覆写时，仍可使用 `dcl config set tools.ApplyPatch.enabled ...` 或直接编辑 `customization.json`。
 - **恢复与分叉会话**：已存在的旧会话及分叉会话沿用其创建时锁定的工具档位，不会因恢复或会话内切换模型而改动工具列表（以保护 Prompt Cache）。
 
 其他内置工具默认只开“按需加载”，例如 `WebFetch`、`Python`、`MySQL`、`Postgres`、`SQLite`、`SSH`、`ListDir`、`Monitor`、`LSP`、`Agent`、`Workflow`、`ContextSearch`、定时任务和桌面操作。按默认设置，`TodoRead` 和 `TodoWrite` 从第一次请求起即可直接使用，按需目录中不会再列出它们。之后新增的内置工具同样默认按需加载，不会自动进入核心名单。
