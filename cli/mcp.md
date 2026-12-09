@@ -32,6 +32,16 @@ dcl mcp add --transport ws live wss://mcp.example.com/ws
 
 交互模式里 `/mcp` 打开管理菜单：查看每个服务的状态（已连接及工具数、失败原因、已停用），选中后可以查看工具、重新连接、停用或启用，见[交互界面](./interface.md)。
 
+### 在当前模式中添加服务
+
+在会话中，可以请模型用 `McpInstall` 注册并启动已有的本地程序或远程服务。它不安装系统软件包，也不覆盖同名服务。与命令行 `dcl mcp add` 不同，`McpInstall` 成功后只在当前工作区所选的模式中启用服务。默认设置下，模型在同一回合的下一次请求就能调用新服务的工具，不必重启。要在其他模式中使用，先切换到该模式，再执行 `/mcp enable <id>`。
+
+- `id` 必填。`name` 省略时使用 `id`；`transport` 省略时使用 `stdio`。
+- 本地服务需要 `command`。将启动参数分别放入 `args` 数组，还可以提供 `cwd` 和 `env`。
+- 远程服务需要 `transport`（`http`、`sse` 或 `ws`）和 `url`，还可以提供 `headers`。
+
+终端默认将安装记录折叠为一行，例如 `McpInstall(mobile-mcp, Mobile MCP, stdio)`。单击标题先看本次实际提交的参数，再看安装结果或错误；再次单击收起。`env` 和 `headers` 只显示键名，值替换为 `[redacted]`。这只是终端显示时的处理，不要在工具参数中传入密钥。
+
 ## 配置文件
 
 服务保存在[数据目录](./data-directory.md)的 `mcp-servers.json` 中，格式和 Claude Code 的 `mcpServers` 一致，可以直接编辑：
@@ -91,7 +101,7 @@ dcl mcp add --transport ws live wss://mcp.example.com/ws
 - `on-demand`：首条用户消息列出起初可加载的 MCP 工具，包含完整名称和简短说明。模型按目录中的完整名称调用 `ToolLoad`，例如 `{"names":["mcp__docs__lookup"]}`，下一次请求即可使用该工具。之后的可用项变化随最新用户消息提示。续接时按当前配置恢复成功的加载记录，见[工具目录与加载](./tools.md#工具目录与加载)。
 - `user-only`：服务保持连接，但它的工具不发给模型、不列出、也不能被搜索或调用；你仍然可以用 `/mcp__服务名__提示词名` 使用它的提示词。
 
-`ListMcpResources` 和 `ReadMcpResource` 不受状态影响。
+`ListMcpResources` 列出资源，`ReadMcpResource` 按 URI 读取资源。它们与 `McpInstall` 都在 `/tools` 的 **Built-in → MCP** 分组中，默认按需加载。加载资源工具并不会启用目标服务；该服务仍须在当前模式可用。
 
 状态保存在数据目录的 `config/mcp-states.json`，按服务 ID 记录；没有记录的服务是 `user`。设为 `off` 只会停用服务，不改动保存的状态，所以重新启用后会回到原来的状态。修改后不需要重启，模型在下一轮请求中使用新状态。
 
