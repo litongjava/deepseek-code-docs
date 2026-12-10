@@ -1,5 +1,9 @@
 # 文档维护记录
 
+## 2026-12-10：服务与团队、网页版知识库和定时任务
+
+Desktop 配置侧栏新增[服务与团队](./desktop/configuration/services.md)。[知识库与记忆](./desktop/usage/knowledge.md)说明如何在浏览器中粘贴 Markdown，以及多人账号之间的隔离；[定时任务](./desktop/advanced/tasks.md)区分服务器调度和服务页的定时提示词，并说明哪些任务需要服务器所有者权限。`npm run build` 通过，已核对生成页面中的侧栏入口、文内链接和锚点。
+
 ## 2026-12-10：远程 MCP 端点支持多人账号
 
 [远程 MCP 端点](./desktop/guide/remote-mcp.md)新增“多人服务器”一节，[多人账号](./desktop/guide/accounts.md)删去“暂不支持”的说明并链接到该节。内容按本地 `dc-server --enable-mcp-server` 实测核对：授权前的账号登录页、标明账号和工作区的授权页，以及集成测试覆盖的授权、令牌交换、工具调用、工作区限制和停用后失效。

@@ -26,4 +26,4 @@ DeepSeek Code Desktop 使用 React 19、TypeScript、Tauri 2 和 Rust 构建桌�
 
 主开发路线为 Windows，Linux（Debian 12）也可以从源码构建运行，见[从源码运行](./quick-start.md)。源码直接依赖部分 Windows API，macOS 未经验证，不要把通用 Tauri 的跨平台能力理解为该项目已经完成所有平台适配。
 
-浏览器可以展示 React 页面，并调用已暴露的 HTTP / SSE 接口。原生 `invoke()`、安全存储、原生窗口与部分文件对话框仍依赖桌面环境。详见[浏览器调试](../development/browser.md)。
+用[浏览器登录服务器](./web-and-mobile.md)后，可以整理[知识库](../usage/knowledge.md)、管理[定时任务](../advanced/tasks.md)，也可以打开设置中的[服务与团队](../configuration/services.md)。原生窗口、安全存储和部分系统文件对话框仍依赖桌面环境，详见[浏览器调试](../development/browser.md)。

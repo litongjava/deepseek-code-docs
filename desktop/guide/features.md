@@ -18,11 +18,12 @@
 
 **Skills**：在对话中复用任务说明。例如，内置的 `task-template` 用于在委派前写清验证方法和报告要求。见[自定义指南](../usage/skills.md)。
 
-**知识库**：管理标题、Markdown 内容、标签以及关系图。**记忆**：检索与管理记忆上下文，依赖对应后端。见[知识库与记忆](../usage/knowledge.md)。
+**知识库**：在桌面或浏览器中整理 Markdown、标签和条目之间的链接。浏览器连接服务器后使用当前账号的知识库。**记忆**用于管理对话上下文，见[知识库与记忆](../usage/knowledge.md)。
 
 ## 可选与进阶能力
 
-- [定时任务](../advanced/tasks.md)：任务调度与运行记录，其中 Prompt、Report 执行器当前仍是占位实现。
+- [定时任务](../advanced/tasks.md)：按时间表发送提示词或生成报告，并查看运行结果。浏览器中创建的任务由服务器执行。
+- [服务与团队](../configuration/services.md)：同步团队记忆、维护项目文档、导入技能和旧会话，以及检查插件和 MCP 运行状态。
 - [IM 集成](../advanced/im.md)：平台连接、权限、统计和日志；各平台需单独验证发送和接收。
 - [辅助工作台](../advanced/workbench.md)：研究、Artifact 预览、文档、App Studio、Remotion、成本分析和多代理相关入口。
 
