@@ -120,7 +120,7 @@ dcl 不把 API Key 写进会话记录，使用时按下面的顺序确定读哪�
 - **`provider` 页面**：顶部输入框支持实时搜索筛选；上方 `connected` 列出已保存的提供商（当前会话提供商带 `•` 标记，显示协议、主机、模型数和凭据状态），下方 `add a connection` 列出常用提供商预设（默认首项为 `OpenCode · OpenAI Responses · opencode.ai`，亦内置 `Openference` 等兼容预设，默认接口 `https://api.openference.com/v1`、环境变量 `OPENFERENCE_API_KEY`）。
   - `↑` / `↓`：选择条目；
   - `Enter`：在已连接提供商上查看并切换其模型；在 `add a connection` 预设上打开预填表单；
-  - `Ctrl+A`：打开新增连接表单（`name` / `api` / `protocol` / `address` / `key`，`Tab` 或 `↑`/`↓` 切字段，`←` / `→` 或 `Space` 在 `api` 行切换 `OpenAI` / `OpenAI Responses` / `Anthropic` / `Gemini`，在 `protocol` 行切换对应协议变体，如 `OpenAI Responses` 下的 `openai-responses` / `openai-codex-responses` / `azure-openai-responses`）；填写凭据后按 `Enter` 自动抓取模型列表；
+  - `Ctrl+A`：打开新增连接表单（`name` / `api` / `protocol` / `address` / `key`，`Tab` 或 `↑`/`↓` 切字段，`←` / `→` 或 `Space` 在 `api` 行切换 `OpenAI` / `OpenAI Responses` / `Anthropic` / `Gemini`，在 `protocol` 行切换对应协议变体，如 `OpenAI Responses` 下的 `openai-responses` / `openai-codex-responses` / `azure-openai-responses`）；填写凭据后按 `Enter` 自动抓取模型列表，同时验证连接：地址连不上、超时或密钥被拒绝（400/401/403）时停在表单上，光标回到出错的那一行并显示原因，改正后才能进入下一步；端点能访问但不提供模型列表时，转到手动填写模型；
   - `Ctrl+E`：编辑选中的已连接提供商（保留并可修改其 `api` 与 `protocol`）；
   - `Ctrl+N`：手动添加连接或模型（跳过自动拉取模型列表）；
   - `Ctrl+D`：删除选中的已连接提供商。
