@@ -33,6 +33,7 @@ export default defineConfig({
         { text: '安装客户端', link: '/desktop/guide/installation' },
         { text: '从源码运行', link: '/desktop/guide/quick-start' },
         { text: '在浏览器和手机上使用', link: '/desktop/guide/web-and-mobile' },
+        { text: '多人账号', link: '/desktop/guide/accounts' },
         { text: '自建远程中继服务（Cloudflare）', link: '/desktop/guide/remote-server' },
         { text: '远程 MCP 端点', link: '/desktop/guide/remote-mcp' }
       ] },
@@ -165,6 +166,7 @@ export default defineConfig({
         ] },
         { text: '协作', items: [
           { text: '团队同步', link: '/cli/team-sync' },
+          { text: '登录服务器账号', link: '/cli/server-account' },
           { text: '远程控制', link: '/cli/remote-control' },
           { text: '用手机远程使用 dcl', link: '/cli/remote-phone' },
           { text: 'Windows 远程开发 macOS', link: '/cli/windows-macos-development' },

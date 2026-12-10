@@ -1,5 +1,9 @@
 # 文档维护记录
 
+## 2026-12-09：多人账号
+
+新增[多人账号](./desktop/guide/accounts.md)和 CLI [登录服务器账号](./cli/server-account.md)，两篇分别加入 Desktop 和 CLI 侧栏。[在浏览器和手机上使用](./desktop/guide/web-and-mobile.md)的登录说明改为账号或访问令牌，并链接到新篇。页面内容按本地 `dc-server` 实测核对：首个管理员注册、关闭注册后的登录页、添加账号、最后一位管理员保护、成员视图，以及 `dcl server login/status/chat` 的真实对话。
+
 ## 2026-12-05：拆分飞书与 Lark 接入指南
 
 CLI 侧栏和 Desktop IM 文档分别链接到[飞书](./cli/im-feishu.md)和 [Lark](./cli/im-lark.md)。[旧地址](./cli/im-feishu-lark.md)保留为选择页。
