@@ -69,7 +69,7 @@
 | 会话内新增 | `set_changes` 一次性提醒 | 冻结块不改写，但模型能知道新条目已登记 |
 | 写入方式 | 模型用普通 `Write`/`Edit` | 不新增工具，权限与审计沿用现有路径 |
 | 解析 | 只读每个文件前 8 KiB 的 frontmatter | 控制每轮扫描成本 |
-| 上限 | 100 条 / 8 KiB，超出加截断标记 | 防止索引无限膨胀 |
+| 上限 | 100 条 / 3 KiB，超出时只给数量和搜索提示 | 防止索引无限膨胀，也不列与任务无关的部分条目 |
 | 开关 | P1 有 experience.enabled，默认开启；/config 可关闭 | 关闭后新会话不注入；当前会话保持冻结 |
 
 ## 5. 目录与文件格式
@@ -238,13 +238,13 @@ No entries yet.
 ### 6.4 上限与截断
 
 - 合并后的提示词索引最多展示 100 条；各目录则按有效条目文件独立计数。某个目录超过 100 条时，主会话可委派子代理选择原件归档。参见[超过 100 条时如何整理](../cli/memory.md#超过-100-条时如何整理)。
-- 块内文本（说明段 + 条目 + 标记，不含 `<system-reminder>` 包装）最多 8 KiB。超出时按整行丢弃末尾条目，直到放得下，然后追加一行：
+- 块内文本（说明段 + 条目，不含 `<system-reminder>` 包装）最多 3 KiB。全部条目放得下时逐条列出；放不下时一条也不列，只输出一行数量和搜索提示：
 
 ```text
-[Experience index truncated: {n} entries omitted; list .agents/experience/ directly.]
+[{n} entries, too many to list. Grep .agents/experience/ for the symptom's key words before re-deriving a fix.]
 ```
 
-- 截断标记必须始终放得下；如果连说明段都超过预算（异常情况），只保留说明段和截断标记。
+- 不再列出按名称排在前面的部分条目：它们和当前任务通常无关，却每轮都占提示词。模型需要时按症状关键词搜索目录。
 
 ## 7. 注入与生命周期
 
@@ -373,7 +373,7 @@ pub struct Scan {
 pub fn scan(workspace: &std::path::Path) -> Scan;
 /// `- {relative_path} | {name}: {one_line_bounded(description, LISTING_DESCRIPTION_MAX_CHARS)}`（统一 300 字符上限）
 pub fn index_line(entry: &Entry) -> String;
-/// 已按 100 条 / 8 KiB 裁剪；非空时最后一行可能是截断标记。
+/// 全部放得下（100 条 / 3 KiB）时逐条列出，否则只有一行数量和搜索提示。
 pub fn index_lines(entries: &[Entry]) -> Vec<String>;
 
 /// `experience.enabled`，未设置时为 true。
@@ -428,7 +428,7 @@ pub fn experience_for_session(
 | `sorts_deterministically` | 两次扫描顺序一致，按 name 排序 |
 | `renders_path_first_line` | 行以相对路径开头，`|` 后是名称与描述 |
 | `renders_empty_as_no_entries` | 空列表只有说明段与 `No entries yet.` |
-| `truncates_after_limit` | 101 条产生截断标记，总字节不超 8 KiB |
+| `a_list_over_budget_becomes_a_count_and_a_search_hint` | 3 条逐条列出；101 条只剩数量和搜索提示，总字节不超 3 KiB |
 | `does_not_read_body_into_index` | 索引里没有正文标记文本 |
 | `rejects_credential_like_description` | 命中启发式的条目被跳过 |
 | `enabled_defaults_to_true_and_persists` | 未设置返回 true；`set_enabled(false)` 后返回 false |
@@ -526,7 +526,7 @@ git diff --check
 
 | 风险 | 处理 |
 | --- | --- |
-| 索引占提示词 | 100 条 / 8 KiB 上限；目录为空时只有一段说明 |
+| 索引占提示词 | 100 条 / 3 KiB 上限，超出时只给数量和搜索提示；目录为空时只有一段说明 |
 | 二级目录扫描变慢 | 只扫一级子目录，根数量上限 `MAX_SCAN_DIRS`，每轮只扫一次 |
 | 子项目同名条目互相覆盖 | 按 `(name, relative_path)` 确定性去重；需要并存时改名称 |
 | 条目过期误导模型 | 说明段要求删除不再成立的条目；P2 的 doctor 再补检查 |
