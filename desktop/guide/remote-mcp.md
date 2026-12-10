@@ -36,7 +36,7 @@ cloudflared tunnel --url http://127.0.0.1:30085
 2. MCP Server URL 填 `https://<公网地址>/api/mcp/code/gemini`。
 3. 展开 Additional settings，填入 `--print-mcp-client` 打印的 Client ID 和 Client secret，点 Next。
 4. 勾选风险确认，点 Connect，在 Google 的账号关联提示里点 Agree and continue。
-5. 浏览器打开授权页：输入 `dc-server --print-token` 显示的访问令牌，选择开始时的工作区，点 Allow。
+5. 浏览器打开授权页：输入 `dc-server --print-token` 显示的访问令牌，选择开始时的工作区，点 Allow。开启了[多人账号](./accounts.md)的服务器先显示登录页，用自己的账号登录，见下文[多人服务器](#多人服务器)。
 6. 回到 Gemini，确认应用名称后点 Connect。名称不能与已有应用相同。
 
 完成后，Tool schemas 里能看到工具列表，只读工具带有 Read-only 标记。
@@ -89,6 +89,16 @@ Gemini 每次调用工具都会新建一个连接会话。当前工作区和已�
 `settings.json` 里的权限规则同样生效，例如 deny 规则在任何模式下都会拒绝对应调用。Bash 按沙箱设置运行，`bypass` 下沙箱仍然生效。
 
 当前版本没有审批通道：需要用户确认的调用会直接返回拒绝说明。只读调用在 `auto` 下直接执行。
+
+## 多人服务器
+
+开启[多人账号](./accounts.md)时（`dc-server` 的默认设置），每个账号连接自己的 MCP 客户端：
+
+- 授权页先要求用账号登录。从 Gemini 跳转过来时浏览器不会带上网页的登录状态，所以每次授权都会先显示登录页。展开“Use the server access token”可以改用访问令牌，代表服务器所有者；用 `--hide-key-login` 启动时不提供这个选项。
+- 授权页写明工具将在哪个账号中运行。开始时的工作区只能选这个账号的工作区或其中的项目。
+- 客户端的工具在这个账号中运行，使用它的项目、模型和设置，路径同样限制在它的工作区内。`workspace_create` 只能在它的工作区中创建。
+- 账号被停用、修改或重置密码后，它授权过的客户端立即失效，需要重新连接并授权。
+- 全服务器共用一组 Client ID 和 Client secret（`--print-mcp-client`），授权记录统一保存在服务器数据目录的 `mcp/server/grants.json`，每条记录标明所属账号。
 
 ## 安全
 

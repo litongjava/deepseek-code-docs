@@ -1,5 +1,9 @@
 # 文档维护记录
 
+## 2026-12-10：远程 MCP 端点支持多人账号
+
+[远程 MCP 端点](./desktop/guide/remote-mcp.md)新增“多人服务器”一节，[多人账号](./desktop/guide/accounts.md)删去“暂不支持”的说明并链接到该节。内容按本地 `dc-server --enable-mcp-server` 实测核对：授权前的账号登录页、标明账号和工作区的授权页，以及集成测试覆盖的授权、令牌交换、工具调用、工作区限制和停用后失效。
+
 ## 2026-12-09：多人账号
 
 新增[多人账号](./desktop/guide/accounts.md)和 CLI [登录服务器账号](./cli/server-account.md)，两篇分别加入 Desktop 和 CLI 侧栏。[在浏览器和手机上使用](./desktop/guide/web-and-mobile.md)的登录说明改为账号或访问令牌，并链接到新篇。页面内容按本地 `dc-server` 实测核对：首个管理员注册、关闭注册后的登录页、添加账号、最后一位管理员保护、成员视图，以及 `dcl server login/status/chat` 的真实对话。

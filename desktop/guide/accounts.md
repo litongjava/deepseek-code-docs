@@ -39,7 +39,7 @@
 dc-server --hide-key-login
 ```
 
-不需要账号、只想所有人共用一个访问令牌和同一份数据时，加 `--no-accounts`，行为与以前的版本相同。[远程 MCP 端点](./remote-mcp.md)（`--enable-mcp-server`）暂不支持账号，需要同时加 `--no-accounts`。
+不需要账号、只想所有人共用一个访问令牌和同一份数据时，加 `--no-accounts`，行为与以前的版本相同。[远程 MCP 端点](./remote-mcp.md#多人服务器)（`--enable-mcp-server`）支持账号：每个账号授权自己的客户端，工具在该账号中运行。
 
 ## 从桌面版和手机登录
 
