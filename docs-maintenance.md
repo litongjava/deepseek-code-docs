@@ -1,5 +1,9 @@
 # 文档维护记录
 
+## 2026-12-10：服务与团队操作图解
+
+[服务与团队](./desktop/configuration/services.md)补充网页版操作截图，区分预览与创建、本地保存与团队同步，并说明空目录导入的两种错误。新增界面语言切换说明，保留原 Desktop 配置侧栏入口。
+
 ## 2026-12-10：服务与团队、网页版知识库和定时任务
 
 Desktop 配置侧栏新增[服务与团队](./desktop/configuration/services.md)。[知识库与记忆](./desktop/usage/knowledge.md)说明如何在浏览器中粘贴 Markdown，以及多人账号之间的隔离；[定时任务](./desktop/advanced/tasks.md)区分服务器调度和服务页的定时提示词，并说明哪些任务需要服务器所有者权限。`npm run build` 通过，已核对生成页面中的侧栏入口、文内链接和锚点。
