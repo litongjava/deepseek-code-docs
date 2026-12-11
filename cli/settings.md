@@ -114,7 +114,30 @@ dcl config set search.model deepseek-flash
 dcl config set fetch.proxy http://127.0.0.1:10808   # 设为空字符串 "" 可清除
 ```
 
-在交互会话中也可通过 `/search-config`、`/config search`、`/config fetch-proxy`，或在 `/config` 面板的 `Config` 页（`Web search` / `Web fetch proxy`）直接配置。详见[联网搜索与深度研究](./web-search.md)。
+在交互会话中也可通过 `/search-config`、`/config search`、`/config fetch-proxy`、`/config fetch-playwright [on|off]`，或在 `/config` 面板的 `Config` 页（`Web search` / `Web fetch proxy` / `Web fetch Playwright`）直接配置。详见[联网搜索与深度研究](./web-search.md)。
+
+### `WebFetch` 外部 Reader 与本机无头 Chrome（Playwright）回退
+
+当公网 HTTPS 页面直连失败（如 403/429/5xx）或返回未渲染的前端模板壳时，`WebFetch` 会按顺序尝试外部 Reader（默认内置 Jina Reader，自动读取 `JINA_API_KEY` 与 `DEEPSEEK_CODE_JINA_ENGINE`），全部失败后在 `fetch-playwright` 开启时（默认 `on`）自动回退到由 Playwright 驱动的本机无头 Chrome。多个 `dcl` 与 Desktop 进程共用 `<DATA_DIR>/state/webfetch-playwright/` 下的单个共享守护进程及 `<DATA_DIR>/cache/webfetch-chrome-profile/` 持久化 Profile（复用站点缓存，空闲默认 5 分钟自动退出）；需本机已安装 Node.js、Chrome 以及 `playwright-core`（如 `npm i -g playwright-core`）。
+
+可在 `<DATA_DIR>/config/settings.json` 的 `webFetch` 中自定义开关、Chrome 路径与有序 `readers` 链：
+
+```json
+{
+  "webFetch": {
+    "playwrightFallback": true,
+    "chromePath": null,
+    "readers": [
+      { "type": "jina", "apiKeyEnv": "JINA_API_KEY", "engine": "browser" },
+      { "type": "firecrawl", "apiKeyEnv": "FIRECRAWL_API_KEY" },
+      { "type": "prefix", "baseUrl": "https://my-reader.example.com/" }
+    ]
+  }
+}
+```
+
+- 环境变量覆盖：`DEEPSEEK_CODE_WEBFETCH_PLAYWRIGHT=0|1`、`DEEPSEEK_CODE_WEBFETCH_CHROME_PATH`、`DEEPSEEK_CODE_WEBFETCH_PLAYWRIGHT_IDLE_MS`。
+- `WebFetch` 同时支持抓取 `application/pdf`（体积上限 20 MiB），自动提取文本层并对扫描版 PDF 复用本地 OCR 服务（超过 10 页默认读取 `1-10` 页，可通过 `pages` 参数翻页）。
 
 ## 系统资源监控
 
@@ -185,9 +208,10 @@ dcl config set shell.toolDefault git-bash   # 随时切回 Git Bash
 ```
 
 - **执行架构**：前台命令、后台任务（`run_in_background: true`）与 `Monitor` 均运行在进程内/专属 OS 线程中，并通过独立的 Windows Job Object（启用 `JOB_OBJECT_LIMIT_BREAKAWAY_OK`，且豁免 `adb` 这类会拉起常驻守护进程的短命客户端，使其守护进程跨调用存活；超时或 `TaskStop` 取消时整棵清理其余子孙进程且不影响宿主 `dcl`）。受管会话下的前台 `brush` 调用同样支持超时自动转后台（`timed_out_to_background: true`）。
+- **内置工具命令与 `rg`**：`brush` 内置 `rg`（基于 ripgrep 官方 `grep-regex` / `grep-searcher` / `grep-printer` / `ignore` crate，支持管道 stdin、`.gitignore` 与常用 ripgrep 参数）、`dc-glob`、`dc-read`，以及与 `TodoRead`/`TodoWrite` 共享会话存储的 `dc-todo-read`/`dc-todo-write`，方便在单次 `Bash` 调用中用管道和 `&&` 串联（如 `cargo test && dc-todo-write --completed "Add tests" --in-progress "Update docs"`）。非 `brush` 宿主 Shell 下也会在 `PATH` 中提供 `dc-glob`、`dc-read`、`rg` shim（转发到 `dcl tool <glob|read|rg>`）。
 - **内置 MCP 工具命令**：当前会话已启用的 `mcp__<server>__<tool>` 工具会自动去掉 `mcp__` 前缀，以 `<server>__<tool>` 注册为 `brush` 内置命令（支持命令替换 `$()` 与管道），让模型在单次 `Bash` 调用中串行编排多个 MCP 步骤（如 `mobile-mcp__mobile_list_available_devices && mobile-mcp__mobile_click_on_screen_at_coordinates --device <id> --ref @e5 && sleep 1 && mobile-mcp__mobile_take_screenshot --device <id>`）。参数按 JSON Schema 自动做类型转换（支持 `--key value`/`--flag`/`--no-flag`/重复数组、单位置参数绑定、`--json '{...}'`、`--stdin` 管道与 `--help`）；权限校验与原生 MCP 一致（`Plan` 模式放行只读、拒绝写操作）；MCP 返回的图片块除落盘到临时文件外，还会自动将最近 2 张作为多模态附件随本次 `Bash` 结果直接回传给模型看图。
 - **独立子进程场景**：仅 `detach: true`（Windows 下使用 `CREATE_NO_WINDOW` 无黑窗启动，且不再套用 kill-on-close Job Object）与启用 OS 沙箱时通过 `dcl brush` 拉起独立子进程；沙箱下的 `dcl brush` 会通过带随机令牌的临时本地回环桥将 `<server>__<tool>` 调用转发回宿主执行并复用宿主权限与图片附着。
-- **多调用入口**：`brush` 中的 coreutils/findutils 以独立子进程运行，内部命令行入口是 `dcl applet <工具> [参数...]`（管道里的写日志步骤会显示为 `dcl applet tee build.log`）。该入口只加载指定工具后退出，不读取配置、不创建会话，因此管道、重定向、退出码和取消时的进程树清理都保持真实进程语义；也可以直接在终端调用：
+- **多调用入口**：`brush` 中的 coreutils/findutils 以独立子进程运行，支持管道和重定向。工具出错时，标准错误以工具名开头：例如读取不存在的文件时，`ls` 输出 `ls:`，`cat` 输出 `cat:`，而不是 `dcl:`。也可以通过 `dcl applet <工具> [参数...]` 直接运行工具，不读取配置、不创建会话，并返回工具自身的退出码：
 
   ```powershell
   dcl applet head -n 2 README.md

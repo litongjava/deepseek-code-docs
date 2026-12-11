@@ -78,3 +78,15 @@ Responses 搜索使用消息数组形式的 `input`，携带 `web_search` 工具
 - 研究子代理可以访问任何网页，不逐个询问（这是你明确发起的联网研究），deny 规则对它们仍然有效。
 - 需要先[配置联网搜索](#配置联网搜索)；没有配置时会在搜索阶段停止并说明原因。
 - 核实投票基于抓取到的证据，不能保证结论绝对正确，报告里也会注明这一点。
+
+## 多个搜索词组
+
+`query` 沿用原有结果格式。要在一次工具调用中搜索多个词组，改用 `queries`：
+
+```json
+{"queries":["Rust release notes","Cargo release notes"],"allowed_domains":["rust-lang.org"]}
+```
+
+`query` 和 `queries` 二选一。`queries` 接受 1–5 个词组，每个 2–2,000 个字符，不能全为空白。`allowed_domains` 和 `blocked_domains` 对每个词组都生效。批量时，八条结果的上限是**每个词组**，不是整批；最多四个搜索同时进行。
+
+输出按输入顺序分组（`Query: …`），而非按请求完成顺序。同一个 URL 只列在首次出现的位置，末尾的 `Duplicate URLs dropped: N` 给出丢弃条数。某个词组失败时，该组显示错误，其他组仍可返回结果。单个 `query` 不加分组或去重计数。

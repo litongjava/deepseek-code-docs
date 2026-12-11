@@ -13,11 +13,13 @@ dcl 的每次工具调用都要经过权限检查：只读的操作通常直接�
 | `dont-ask` | 不询问：需要审批的调用一律拒绝，已放行的规则照常生效 |
 | `bypass` | 自动批准工具调用，允许访问工作目录之外的路径；跳过 ask，显式 deny 规则仍生效 |
 
+在深度推理回合中，如果有人能回答问题（包括能回答的 SDK 宿主），`ask`、`accept-edits` 和 `plan` 会要求模型在执行破坏性操作前先向用户确认。在 `bypass`、`auto`、`dont-ask` 下，或在无人应答的 `--print` 或 SDK 会话中，模型不再单独询问：不执行任务不需要的破坏性操作，必须执行的则在最终答复中说明。这条提示不改变上表的工具审批规则。
+
 只读的 shell 命令指 `ls`、`cat`、`grep`、`find`（不含 `-exec`、`-delete`）、`git status`/`log`/`diff` 等只查看内容的命令，用管道或 `&&` 连接时每一段都必须只读。在 ask 和 accept-edits 模式下，这类命令的路径参数还必须都在工作目录内：`cat /etc/hosts`、`ls ..`、以 `~` 开头或含 `$` 变量的参数仍然会询问。显式的 ask 或 deny 规则（例如 `/permissions ask Bash(ls *)`）优先。Plan 模式允许更广泛的非危险 Shell 命令，包括构建、测试和依赖安装，同时保留危险命令拦截和显式规则。
 
 `Python` 工具不是只读命令，也不属于 Plan 模式自动放行的 Shell 命令：计划模式默认拒绝它，显式 `Python(...)` 规则也不能覆盖。需要执行时先切出 Plan 模式。
 
-在 `ask`、`accept-edits`、`plan` 和 `dont-ask` 模式下，Bash 或 PowerShell 遇到 `gh pr create`、`gh pr merge`、`gh pr comment`、`gh issue create` 或 `gh issue comment` 会拒绝执行，并提示对应的 `GitHub` 操作。例如，创建 PR 要用 `pr_create`；工具尚未加载时，先调用 `ToolLoad({"names":["GitHub"]})`。加载不等于批准，写入仍按当前模式审批；`plan` 不允许写入。查看 PR、检查状态或差异等查询仍可在 Bash 中使用 `gh pr view`、`gh pr checks`、`gh pr diff` 或 `gh api`。
+在 `ask`、`accept-edits`、`plan` 和 `dont-ask` 模式下，Bash 或 PowerShell 遇到 `gh pr create`、`gh pr merge`、`gh pr comment`、`gh issue create` 或 `gh issue comment` 会拒绝执行，并提示对应的 `GitHub` 操作。例如，创建 PR 要用 `pr_create`；工具尚未加载时，先调用 `ToolLoad({"names":["GitHub"]})`。加载不等于批准，写入仍按当前模式审批；`plan` 不允许写入。
 
 `auto` 和 `bypass` 不做这项拦截。其他模式下，如果有显式 allow 规则匹配命令（如 `Bash(gh pr create:*)`），或当前会话不能调用或加载 `GitHub`，Shell 也按原有权限规则处理；命中的 deny 规则仍然优先。
 
@@ -25,6 +27,47 @@ dcl 的每次工具调用都要经过权限检查：只读的操作通常直接�
 - 运行中切换：`Shift+Tab` 按 ask → accept-edits → plan → bypass → auto → ask 循环；也可以用 `/permissions <模式>`。普通 `dcl` 启动即可切换到 bypass，无需额外参数；auto 没有配置分类模型时跳过，直接回到 ask。
 - 不带参数的 `/permissions` 和 Claude Code 一样打开分页管理：Recently denied（本会话被拒绝的调用）、Allow、Ask、Deny（`Add a new rule…` 添加规则，选中规则可以删除；命令行和设置文件里的规则只读）、Auto mode（自动模式配置）、Workspace（工作目录和 `Add directory…`），`←`/`→` 切换。
 - `--dangerously-skip-permissions` 直接以 bypass 启动；`--allow-dangerously-skip-permissions` 保留兼容，普通启动已经允许切换。默认仍以 ask 开始，切换为 bypass 后才按该模式执行。首次以 bypass 启动时会先确认一次。
+
+### GitHub 工具与 Bash 中的 gh 怎么选
+
+准备 PR、汇总检查、处理审查讨论和写入用 `GitHub`；其他查询直接在 Bash 中运行 `gh`。
+
+| 要做什么 | GitHub 操作 |
+|---|---|
+| 提交前检查分支；创建或复用 PR | `pr_prepare`（只读）、`pr_create` |
+| 汇总 PR 状态、检查和失败日志 | `pr_status`（只读） |
+| 列出审查讨论；回复、解决或重新打开讨论 | `pr_review_threads`（只读）、`pr_reply`、`pr_resolve_thread` |
+| 评论或合并 PR | `pr_comment`、`pr_merge` |
+| 创建或评论 issue | `issue_create`、`issue_comment` |
+
+查看仓库用 `gh repo view`；查看或列出 issue、PR 用 `gh issue view`、`gh issue list`、`gh pr view` 或 `gh pr list`。看差异用 `gh pr diff`，查工作流运行用 `gh run list` 或 `gh run view`，其他 API 查询用 `gh api`。工具的每次写入都按当前模式审批，不会自动重试；提交后若返回 `outcome:"unknown"`，先查 GitHub 核实结果。
+
+### GitHub 工具：准备和创建 PR
+
+在要提交的分支上调用 `GitHub({"operation":"pr_prepare"})`。这是只读检查：它用 `gh` 确认登录账号和 Git 协议；如果当前仓库是 fork，默认向父仓库的默认分支提 PR。可用 `repo:"owner/name"` 和 `base` 改目标，用 `head` 指定另一个本地分支。
+
+`head` 部分列出本地与远端 SHA，以及是否已推送、哪端领先或是否已分叉。工具不执行 `git fetch`；本地缺少判断祖先关系所需的提交时，`state` 返回错误而不猜测。若远端分支存在，`compare` 列出领先和落后的提交数、前 20 条提交标题、改动量最大的 30 个文件及总增删行数。GitHub 的比较接口最多返回 300 个文件；达到上限时 `files_may_be_incomplete:true` 表示统计可能不完整。结果还列出该源分支已有的开放 PR，以及目标仓库的 PR 模板和 CONTRIBUTING 前 40 行的节选。某项查询失败时，可继续使用其他字段。
+
+例如，`GitHub({"operation":"pr_create","title":"修复导出时的空行","body":"保留最后一行的换行符。","push":true,"draft":true})` 会请求创建草稿 PR：
+
+1. 同一目标仓库、目标分支已有来自该源仓库所有者和分支的开放 PR 时，直接返回 `outcome:"existing"`、编号和 URL；即使传了 `push:true` 也不推送。
+2. 默认不推送。远端分支不存在或其 SHA 与本地不同时，返回 `not_applied`；请先自行推送，或传 `push:true`。从 fork 向其他所有者提 PR 时，工具自动补全 `owner:branch`。
+3. `push:true` 的审批会写明将哪个分支推到哪个**源仓库**。批准后使用 `gh` 对该主机配置的 SSH 或 HTTPS 地址，不使用 `origin` 的 URL，也不强推。推送失败不会创建 PR，结果附上 Git 错误末尾。
+4. `draft` 默认为 `false`。正文经 stdin 提交。创建请求发出后若超时或连接中断，结果为 `unknown`，不会自动重试；请先用 `pr_prepare` 查看是否已创建。`pushed:true` 表示本次 Git 推送已成功，不等于 PR 已创建。
+
+### GitHub 工具：PR 审查讨论
+
+想知道 PR 能否合并、哪些检查没过，可调用只读的 `GitHub({"operation":"pr_status"})`。不传 `number` 时查看当前分支的 PR；查看指定仓库的 PR，例如 `GitHub({"operation":"pr_status","repo":"owner/name","number":66,"log_lines":20})`。
+
+结果包含 PR 状态、草稿标记、源分支与目标分支、头提交 SHA、合并状态、审查决定、未解决讨论总数，以及文件数、增删行数和提交数。`checks` 分别统计通过、失败、等待和跳过的检查；`checks.failing` 列出所有未通过的检查及其链接，包括等待和跳过的检查。
+
+最多为 3 个失败的 GitHub Actions 检查附上 `log_tail`：每份取失败步骤日志末尾 40 行，`log_lines` 可改为 0–200（0 表示不查日志），每份最多 8 KiB。外部 CI 只提供链接，不读取日志。如果日志尚不可用或讨论数查询失败，相应字段会返回 `{"error":"…"}`，不影响已经取得的 PR 状态。
+
+需要查看或回复具体讨论时：
+
+- `pr_review_threads`（只读）：按 PR 编号 `number` 查看未解决的讨论；`include_resolved:true` 也列出已解决的讨论。`total_count` 是整个 PR 的讨论数，`unresolved_count` 只统计本页；将 `next_cursor` 作为 `cursor` 传入可继续翻页。
+- `pr_reply`（写入）：用列表返回的 `thread_id` 和非空 `body` 回复该讨论，成功后返回新评论的 URL。
+- `pr_resolve_thread`（写入）：按 `thread_id` 将讨论标记为已解决；传 `resolve:false` 可重新打开，成功后返回 `resolved` 状态。
 
 ### 完全访问
 
