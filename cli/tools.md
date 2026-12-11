@@ -57,7 +57,15 @@ Git 操作（如 `git status`、`git diff`、`git log`、`git add`、`git commit
 
 **Glob**：支持单模式 `pattern` 或多模式数组 `patterns`（单次遍历同时匹配多个 glob 模式，结果自动去重并按最近修改时间排序，上限 100 条），可配合 `path` 指定目录。当默认 Shell 为内置 `brush` 时，`Glob`、`Grep` 与 `Read` 返回的路径统一使用正斜杠 `/`（例如 `D:/code/project/foo.md`），可直接用于 `brush` 命令而无需反斜杠转义。
 
-**Grep**：基于 ripgrep（`grep-regex` / `grep-searcher` / `ignore`）实现，参数和 Claude Code 相同：`pattern`、`path`、`glob`、`type`、`output_mode`（`content`、`files_with_matches`、`count`）、`-i`、`-n`、`-A`/`-B`/`-C`、`multiline`、`head_limit`、`offset`。
+**Grep**：基于 ripgrep（`grep-regex` / `grep-searcher` / `ignore`）实现。单次搜索需要正则 `pattern`，可指定 `path`、`glob`、`type`、`output_mode`（`content`、`files_with_matches`、`count`）、`-i`、`-n`、`-o`、`-A`/`-B`/`-C`/`context`、`multiline`、`head_limit` 和 `offset`。
+
+**一次调用做几项独立搜索**：`Grep` 和 `Glob` 都接受 `searches` 数组（1–20 项）。把参数放在各项内，不与顶层 `pattern` 或 `patterns` 混用。下例分别查权限代码中的函数和 Rust 文件中的测试名；结果标题带序号、模式和路径，顺序与请求一致。某项正则无效或没有匹配，不影响其他项。
+
+```json
+{"searches":[{"pattern":"fn static_decision","path":"crates/core/src/permissions"},{"pattern":"covered_gh_write","glob":"*.rs"}]}
+```
+
+`Grep` 的 `head_limit` 和 `offset` 按项生效。`Glob` 每项可用 `pattern` 或 `patterns`，并指定自己的 `path`，每项最多列出 100 个文件。要把同一目录中的几种文件合成一份去重列表，用 `patterns`；要区分由哪项找到，或要查不同目录，用 `searches`。分组预览共享输出限额，超长组会标明截断；`Saved tool result` 路径可读回各项分页后的完整结果。
 
 **Bash**：
 
