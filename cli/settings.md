@@ -114,7 +114,30 @@ dcl config set search.model deepseek-flash
 dcl config set fetch.proxy http://127.0.0.1:10808   # 设为空字符串 "" 可清除
 ```
 
-在交互会话中也可通过 `/search-config`、`/config search`、`/config fetch-proxy`，或在 `/config` 面板的 `Config` 页（`Web search` / `Web fetch proxy`）直接配置。详见[联网搜索与深度研究](./web-search.md)。
+在交互会话中也可通过 `/search-config`、`/config search`、`/config fetch-proxy`、`/config fetch-playwright [on|off]`，或在 `/config` 面板的 `Config` 页（`Web search` / `Web fetch proxy` / `Web fetch Playwright`）直接配置。详见[联网搜索与深度研究](./web-search.md)。
+
+### `WebFetch` 外部 Reader 与本机无头 Chrome（Playwright）回退
+
+当公网 HTTPS 页面直连失败（如 403/429/5xx）或返回未渲染的前端模板壳时，`WebFetch` 会按顺序尝试外部 Reader（默认内置 Jina Reader，自动读取 `JINA_API_KEY` 与 `DEEPSEEK_CODE_JINA_ENGINE`），全部失败后在 `fetch-playwright` 开启时（默认 `on`）自动回退到由 Playwright 驱动的本机无头 Chrome。多个 `dcl` 与 Desktop 进程共用 `<DATA_DIR>/state/webfetch-playwright/` 下的单个共享守护进程及 `<DATA_DIR>/cache/webfetch-chrome-profile/` 持久化 Profile（复用站点缓存，空闲默认 5 分钟自动退出）；需本机已安装 Node.js、Chrome 以及 `playwright-core`（如 `npm i -g playwright-core`）。
+
+可在 `<DATA_DIR>/config/settings.json` 的 `webFetch` 中自定义开关、Chrome 路径与有序 `readers` 链：
+
+```json
+{
+  "webFetch": {
+    "playwrightFallback": true,
+    "chromePath": null,
+    "readers": [
+      { "type": "jina", "apiKeyEnv": "JINA_API_KEY", "engine": "browser" },
+      { "type": "firecrawl", "apiKeyEnv": "FIRECRAWL_API_KEY" },
+      { "type": "prefix", "baseUrl": "https://my-reader.example.com/" }
+    ]
+  }
+}
+```
+
+- 环境变量覆盖：`DEEPSEEK_CODE_WEBFETCH_PLAYWRIGHT=0|1`、`DEEPSEEK_CODE_WEBFETCH_CHROME_PATH`、`DEEPSEEK_CODE_WEBFETCH_PLAYWRIGHT_IDLE_MS`。
+- `WebFetch` 同时支持抓取 `application/pdf`（体积上限 20 MiB），自动提取文本层并对扫描版 PDF 复用本地 OCR 服务（超过 10 页默认读取 `1-10` 页，可通过 `pages` 参数翻页）。
 
 ## 系统资源监控
 
