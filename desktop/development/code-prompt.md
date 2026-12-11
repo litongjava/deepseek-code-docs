@@ -122,6 +122,7 @@ PowerShell 包装器设置 UTF-8 输入输出与文件 cmdlet 编码。文件写
 ### 用户提问和联网
 
 - `AskUserQuestion` 使用 `questions` 数组，一次 1–4 个问题，每个问题带 `header`、2–4 个 `options`（含 `description`，可选 `preview`），支持 `multiSelect`。
+- 在 Desktop 提问框中，单选题点击新选项会替换原选项。多选题可以勾选任意项，再次点击即可取消；也可以用 Tab 移动焦点，用空格或 Enter 切换勾选。「其他（选填）」可以单独填写，也可以补充已选项。提交时按题目里的选项顺序合并，再附上补充文字：例如勾选 A、C 并输入 D，模型会收到 `A, C, D`。不勾选也不填写时，回答为 `The user submitted no choices.`。
 - `WebFetch` 参数为 `url`、`prompt` 和可选的 `offset`：短页直接返回清理后的正文，长页用会话模型按 `prompt` 回答，同一 URL 缓存 15 分钟，长页面用 `offset` 分段读取；访问新主机前按权限规则询问，可用 `WebFetch(domain:example.com)` 规则放行。
 - `WebSearch` 参数为 `query`，可选 `allowed_domains`、`blocked_domains` 过滤结果；搜索供应商沿用项目配置，没有配置时如实报告。
 
