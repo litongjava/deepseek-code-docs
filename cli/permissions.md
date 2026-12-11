@@ -30,6 +30,14 @@ dcl 的每次工具调用都要经过权限检查：只读的操作通常直接�
 
 ### GitHub 工具：PR 审查讨论
 
+想知道 PR 能否合并、哪些检查没过，可调用只读的 `GitHub({"operation":"pr_status"})`。不传 `number` 时查看当前分支的 PR；查看指定仓库的 PR，例如 `GitHub({"operation":"pr_status","repo":"owner/name","number":66,"log_lines":20})`。
+
+结果包含 PR 状态、草稿标记、源分支与目标分支、头提交 SHA、合并状态、审查决定、未解决讨论总数，以及文件数、增删行数和提交数。`checks` 分别统计通过、失败、等待和跳过的检查；`checks.failing` 列出所有未通过的检查及其链接，包括等待和跳过的检查。
+
+最多为 3 个失败的 GitHub Actions 检查附上 `log_tail`：每份取失败步骤日志末尾 40 行，`log_lines` 可改为 0–200（0 表示不查日志），每份最多 8 KiB。外部 CI 只提供链接，不读取日志。如果日志尚不可用或讨论数查询失败，相应字段会返回 `{"error":"…"}`，不影响已经取得的 PR 状态。
+
+需要查看或回复具体讨论时：
+
 - `pr_review_threads`（只读）：按 PR 编号 `number` 查看未解决的讨论；`include_resolved:true` 也列出已解决的讨论。`total_count` 是整个 PR 的讨论数，`unresolved_count` 只统计本页；将 `next_cursor` 作为 `cursor` 传入可继续翻页。
 - `pr_reply`（写入）：用列表返回的 `thread_id` 和非空 `body` 回复该讨论，成功后返回新评论的 URL。
 - `pr_resolve_thread`（写入）：按 `thread_id` 将讨论标记为已解决；传 `resolve:false` 可重新打开，成功后返回 `resolved` 状态。
