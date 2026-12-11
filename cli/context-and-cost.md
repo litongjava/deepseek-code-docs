@@ -168,6 +168,8 @@ OpenAI 兼容的流式摘要即使在同一批数据中收到多个 SSE 帧，�
 
 默认情况下，普通 Shell 命令的 stdout 和 stderr 合计达到 12,000 个原始字节时，模型预览会在有省略的情况下显示 `Omitted output:`，分别列出各流省略的字节数和可计算的整行数。摘要最多引用五条未显示的标记行，保留原文及行号；测试是否通过仍以命令结果为准。耗时达到 10 秒时可附 `Elapsed:`。普通后台 Shell 的 `TaskGet` 快照和分页也支持此摘要；SDK 的原始结果与分页游标保持原格式。
 
+长输出摘要开启时，前台 `Bash` 会先把连续的 Cargo、npm、Yarn、pnpm 和 pip 构建或下载进度折成计数行，例如 `[... 212 cargo "Compiling" lines omitted ...]`。即使包名含有 `error`，这类进度行也不会占用错误索引的位置。预览优先保留测试结果、警告、失败信息和末尾输出；折叠不会改写已保存的日志。
+
 需要关闭时运行 `dcl config set summarize_long_command_output false`，或在启动进程时设置 `DEEPSEEK_CODE_SUMMARIZE_LONG_COMMAND_OUTPUT=false`。该设置适用于 CLI、SDK 和 Desktop。
 
 超过模型预览预算时，已有工具结果保存到数据目录的 `cache/tool-outputs`，模型获得可用 Read 回读的路径。同一结果复用同一路径。**这只是当前工具结果的副本，不保证包含进程产生的全部原始日志**：采集或工具层已省略的中间内容无法恢复。保存失败时保留现有正文，不丢弃唯一副本。需要完整构建日志时，可让命令自行写入明确的日志文件，再分段读取。
