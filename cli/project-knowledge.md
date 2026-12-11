@@ -12,9 +12,9 @@ name: overview
 verified_at: a1b2c3d
 watch: Cargo.toml, crates/*/Cargo.toml
 ---
-## 区域地图
-- 请求路由: src/router, src/request.rs → routing.md
+## Area map
 - 示例工程: examples → (no card)
+- 请求路由: src/router, src/request.rs → routing.md
 ```
 
 `watch` 列出值得重新核对概览的结构文件。区域列表用逗号分隔**实际路径**，不是表格；其他 Markdown 可以照常写，不参与区域检查。把示例里的 `verified_at` 换成你核对过代码的提交哈希，可用 `git rev-parse --short HEAD` 获取。
@@ -31,10 +31,27 @@ paths: src/router/**, src/request.rs
 symbols: Router::dispatch
 verified_at: a1b2c3d
 ---
-请求从 `Router::dispatch` 进入。新增路由时，一起更新请求类型和分发测试。
+## Responsibility
+把请求交给对应的处理器。
+## Entry points and flow
+请求从 `src/request.rs` 进入，经 `src/router` 的 `Router::dispatch` 选择处理器。
+## Invariants and pitfalls
+未知的请求类型不能落入默认处理器。
+## Change together
+新增路由时，一起更新请求类型和分发测试。
+## Tests
+分别验证已注册和未知的请求类型。
 ```
 
 `paths` 用逗号分隔路径模式；`symbols` 可省略。文件用 UTF-8，概览最多 6 KiB，单张卡片最多 8 KiB（均含文件头）。扫描工作区根目录和非隐藏的一级子目录，不跟随符号链接。同名卡片优先保留根目录版本，最多保留 100 张。
+
+## Agent 如何维护，怎样审查修改？
+
+引导语要求 Agent 先看概览；区域有卡就先读卡，再用源码核实。标为 `stale` 的卡只是线索。若本轮为弄懂一个区域查过多个文件，结束前应新建或更新卡片，只记核实过的文件和符号。引导语按本次请求可用的编辑工具说明怎么写：有 `ApplyPatch` 就用它，否则用 `Write` 新建、`Edit` 更新；没有编辑工具则报告需要改什么。核实旧卡后更新 `verified_at`，区域已删除才移除卡片。不要存凭据或原始日志。
+
+卡片用上例的五个英文小标题；正文沿用概览的语言。有卡但没有概览时，引导语要求探索后创建 `OVERVIEW.md`，依次使用 `What it is`、`Layers and dependency direction`、`Main flow`、`Area map`、`Global invariants`、`Build and verify`。地图按区域名排序，每个区域一行。
+
+概览会进入新会话的首条消息，不需要每轮都改。只有增删或移动区域或 crate、主流程入口改变、发现全局不变量或新增卡片时才更新。让概览改动单独成一个 `docs(knowledge): …` 提交。审查时可用 `git show <提交> -- .agents/knowledge/OVERVIEW.md` 单看地图差异：逐项查路径和入口符号，确认不变量仍成立，再运行 `dcl doctor knowledge --strict`。诊断可发现失效路径，不能替你判断文字是否正确。
 
 ## 模型什么时候看到这些内容？
 
