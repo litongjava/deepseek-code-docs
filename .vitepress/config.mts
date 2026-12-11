@@ -120,6 +120,7 @@ export default defineConfig({
           { text: '生成和编辑图片', link: '/cli/image-generation' },
           { text: '# 写入项目说明', link: '/cli/memory-notes' },
           { text: '长期记忆', link: '/cli/memory' },
+          { text: '项目知识：概览与区域卡片', link: '/cli/project-knowledge' },
           { text: 'vim 模式', link: '/cli/vim-mode' },
           { text: '回退', link: '/cli/rewind' },
           { text: '权限模式与工具审批', link: '/cli/permissions' },
