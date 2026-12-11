@@ -42,6 +42,8 @@
 
 选中后窗口自动关闭，设置页立即切换语言，不用再点保存。网页版刷新后仍保留选择。选择阿拉伯语后，页面从右向左排列；要切回中文，再次点击当前语言，搜索 `zh-CN` 并选择 **简体中文（中国大陆）**。切换界面语言不会翻译对话或技能内容。
 
+例如，选择日语后，用量概览中的消息计数显示为「メッセージ」；选择阿拉伯语后显示为「الرسائل」。英文界面中，从 **Agent worktrees → Agents → Import a legacy CLI agent file** 打开旧文件导入表单，路径、ID 和预览说明也使用英文。
+
 支持以下 20 个选项，按选择窗口中的名称排列：
 
 - English (United States)、简体中文（中国大陆）、繁體中文（台灣）、Français (France)、Deutsch (Deutschland)
@@ -60,6 +62,10 @@
 ## Shell 与 Bash 路径
 
 在“设置 → 通用 → Shell”分别选择模型命令和手动终端使用的 Shell。Bash 路径支持手动输入和桌面文件选择器，留空恢复自动发现；页面显示已保存配置解析到的程序和来源，保存失败会保留输入并显示原因。
+
+模型命令使用内置 Shell 时，来源一行显示 `brush (内置)`；英文界面显示 `brush (Built-in)`。`brush` 是程序名，不会随界面语言改变。
+
+![英文通用设置中的 Shell 来源显示为 brush (Built-in)](../../assets/enterprise-ui/languages/06-shell-key-en.png)
 
 这些设置保存到共用数据目录的 `config/settings.json`，dcl 和 dcd 使用同一份配置。下一条工具命令和新建终端读取新配置，已经运行的终端保持原进程。手动终端选“自动”时，Windows Desktop 继续使用 Windows PowerShell；dcl 的 `!` 命令保留其原有默认值。
 
