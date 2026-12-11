@@ -17,6 +17,10 @@ dcl 的每次工具调用都要经过权限检查：只读的操作通常直接�
 
 `Python` 工具不是只读命令，也不属于 Plan 模式自动放行的 Shell 命令：计划模式默认拒绝它，显式 `Python(...)` 规则也不能覆盖。需要执行时先切出 Plan 模式。
 
+在 `ask`、`accept-edits`、`plan` 和 `dont-ask` 模式下，Bash 或 PowerShell 遇到 `gh pr create`、`gh pr merge`、`gh pr comment`、`gh issue create` 或 `gh issue comment` 会拒绝执行，并提示对应的 `GitHub` 操作。例如，创建 PR 要用 `pr_create`；工具尚未加载时，先调用 `ToolLoad({"names":["GitHub"]})`。加载不等于批准，写入仍按当前模式审批；`plan` 不允许写入。查看 PR、检查状态或差异等查询仍可在 Bash 中使用 `gh pr view`、`gh pr checks`、`gh pr diff` 或 `gh api`。
+
+`auto` 和 `bypass` 不做这项拦截。其他模式下，如果有显式 allow 规则匹配命令（如 `Bash(gh pr create:*)`），或当前会话不能调用或加载 `GitHub`，Shell 也按原有权限规则处理；命中的 deny 规则仍然优先。
+
 - 启动时指定：`dcl --permission-mode accept-edits`。
 - 运行中切换：`Shift+Tab` 按 ask → accept-edits → plan → bypass → auto → ask 循环；也可以用 `/permissions <模式>`。普通 `dcl` 启动即可切换到 bypass，无需额外参数；auto 没有配置分类模型时跳过，直接回到 ask。
 - 不带参数的 `/permissions` 和 Claude Code 一样打开分页管理：Recently denied（本会话被拒绝的调用）、Allow、Ask、Deny（`Add a new rule…` 添加规则，选中规则可以删除；命令行和设置文件里的规则只读）、Auto mode（自动模式配置）、Workspace（工作目录和 `Add directory…`），`←`/`→` 切换。
@@ -98,7 +102,7 @@ Auto 模式允许任务相关的项目外读取，普通文件编辑直接放行
 
 选它会批准这次调用，并在审批成功提交后把本会话切换到 `auto` 模式，底部状态栏同步更新。首次配置时使用当前模型，并采用 `failure_policy: "manual"`：分类器超出输入预算、超时或不可用时转为人工审批。已有分类器、超时和预算配置保持不变；旧配置中的 `deny` 也会在有交互审批宿主时转人工确认。
 
-Bash 命令的第 2 项允许当前会话后续所有未命中危险规则的 Bash，包括复合命令：
+Bash 命令的第 2 项允许当前会话后续未命中危险规则的 Bash，包括复合命令；这项会话授权不替代上面五项 GitHub 写入的审批：
 
 ```text
 Bash command
