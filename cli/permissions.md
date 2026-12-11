@@ -28,6 +28,19 @@ dcl 的每次工具调用都要经过权限检查：只读的操作通常直接�
 - 不带参数的 `/permissions` 和 Claude Code 一样打开分页管理：Recently denied（本会话被拒绝的调用）、Allow、Ask、Deny（`Add a new rule…` 添加规则，选中规则可以删除；命令行和设置文件里的规则只读）、Auto mode（自动模式配置）、Workspace（工作目录和 `Add directory…`），`←`/`→` 切换。
 - `--dangerously-skip-permissions` 直接以 bypass 启动；`--allow-dangerously-skip-permissions` 保留兼容，普通启动已经允许切换。默认仍以 ask 开始，切换为 bypass 后才按该模式执行。首次以 bypass 启动时会先确认一次。
 
+### GitHub 工具：准备和创建 PR
+
+在要提交的分支上调用 `GitHub({"operation":"pr_prepare"})`。这是只读检查：它用 `gh` 确认登录账号和 Git 协议；如果当前仓库是 fork，默认向父仓库的默认分支提 PR。可用 `repo:"owner/name"` 和 `base` 改目标，用 `head` 指定另一个本地分支。
+
+`head` 部分列出本地与远端 SHA，以及是否已推送、哪端领先或是否已分叉。工具不执行 `git fetch`；本地缺少判断祖先关系所需的提交时，`state` 返回错误而不猜测。若远端分支存在，`compare` 列出领先和落后的提交数、前 20 条提交标题、改动量最大的 30 个文件及总增删行数。GitHub 的比较接口最多返回 300 个文件；达到上限时 `files_may_be_incomplete:true` 表示统计可能不完整。结果还列出该源分支已有的开放 PR，以及目标仓库的 PR 模板和 CONTRIBUTING 前 40 行的节选。某项查询失败时，可继续使用其他字段。
+
+例如，`GitHub({"operation":"pr_create","title":"修复导出时的空行","body":"保留最后一行的换行符。","push":true,"draft":true})` 会请求创建草稿 PR：
+
+1. 同一目标仓库、目标分支已有来自该源仓库所有者和分支的开放 PR 时，直接返回 `outcome:"existing"`、编号和 URL；即使传了 `push:true` 也不推送。
+2. 默认不推送。远端分支不存在或其 SHA 与本地不同时，返回 `not_applied`；请先自行推送，或传 `push:true`。从 fork 向其他所有者提 PR 时，工具自动补全 `owner:branch`。
+3. `push:true` 的审批会写明将哪个分支推到哪个**源仓库**。批准后使用 `gh` 对该主机配置的 SSH 或 HTTPS 地址，不使用 `origin` 的 URL，也不强推。推送失败不会创建 PR，结果附上 Git 错误末尾。
+4. `draft` 默认为 `false`。正文经 stdin 提交。创建请求发出后若超时或连接中断，结果为 `unknown`，不会自动重试；请先用 `pr_prepare` 查看是否已创建。`pushed:true` 表示本次 Git 推送已成功，不等于 PR 已创建。
+
 ### GitHub 工具：PR 审查讨论
 
 想知道 PR 能否合并、哪些检查没过，可调用只读的 `GitHub({"operation":"pr_status"})`。不传 `number` 时查看当前分支的 PR；查看指定仓库的 PR，例如 `GitHub({"operation":"pr_status","repo":"owner/name","number":66,"log_lines":20})`。
