@@ -211,7 +211,7 @@ dcl config set shell.toolDefault git-bash   # 随时切回 Git Bash
 - **内置工具命令与 `rg`**：`brush` 内置 `rg`（基于 ripgrep 官方 `grep-regex` / `grep-searcher` / `grep-printer` / `ignore` crate，支持管道 stdin、`.gitignore` 与常用 ripgrep 参数）、`dc-glob`、`dc-read`，以及与 `TodoRead`/`TodoWrite` 共享会话存储的 `dc-todo-read`/`dc-todo-write`，方便在单次 `Bash` 调用中用管道和 `&&` 串联（如 `cargo test && dc-todo-write --completed "Add tests" --in-progress "Update docs"`）。非 `brush` 宿主 Shell 下也会在 `PATH` 中提供 `dc-glob`、`dc-read`、`rg` shim（转发到 `dcl tool <glob|read|rg>`）。
 - **内置 MCP 工具命令**：当前会话已启用的 `mcp__<server>__<tool>` 工具会自动去掉 `mcp__` 前缀，以 `<server>__<tool>` 注册为 `brush` 内置命令（支持命令替换 `$()` 与管道），让模型在单次 `Bash` 调用中串行编排多个 MCP 步骤（如 `mobile-mcp__mobile_list_available_devices && mobile-mcp__mobile_click_on_screen_at_coordinates --device <id> --ref @e5 && sleep 1 && mobile-mcp__mobile_take_screenshot --device <id>`）。参数按 JSON Schema 自动做类型转换（支持 `--key value`/`--flag`/`--no-flag`/重复数组、单位置参数绑定、`--json '{...}'`、`--stdin` 管道与 `--help`）；权限校验与原生 MCP 一致（`Plan` 模式放行只读、拒绝写操作）；MCP 返回的图片块除落盘到临时文件外，还会自动将最近 2 张作为多模态附件随本次 `Bash` 结果直接回传给模型看图。
 - **独立子进程场景**：仅 `detach: true`（Windows 下使用 `CREATE_NO_WINDOW` 无黑窗启动，且不再套用 kill-on-close Job Object）与启用 OS 沙箱时通过 `dcl brush` 拉起独立子进程；沙箱下的 `dcl brush` 会通过带随机令牌的临时本地回环桥将 `<server>__<tool>` 调用转发回宿主执行并复用宿主权限与图片附着。
-- **多调用入口**：`brush` 中的 coreutils/findutils 以独立子进程运行，内部命令行入口是 `dcl applet <工具> [参数...]`（管道里的写日志步骤会显示为 `dcl applet tee build.log`）。该入口只加载指定工具后退出，不读取配置、不创建会话，因此管道、重定向、退出码和取消时的进程树清理都保持真实进程语义；也可以直接在终端调用：
+- **多调用入口**：`brush` 中的 coreutils/findutils 以独立子进程运行，支持管道和重定向。工具出错时，标准错误以工具名开头：例如读取不存在的文件时，`ls` 输出 `ls:`，`cat` 输出 `cat:`，而不是 `dcl:`。也可以通过 `dcl applet <工具> [参数...]` 直接运行工具，不读取配置、不创建会话，并返回工具自身的退出码：
 
   ```powershell
   dcl applet head -n 2 README.md
