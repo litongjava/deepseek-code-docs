@@ -28,6 +28,12 @@ dcl 的每次工具调用都要经过权限检查：只读的操作通常直接�
 - 不带参数的 `/permissions` 和 Claude Code 一样打开分页管理：Recently denied（本会话被拒绝的调用）、Allow、Ask、Deny（`Add a new rule…` 添加规则，选中规则可以删除；命令行和设置文件里的规则只读）、Auto mode（自动模式配置）、Workspace（工作目录和 `Add directory…`），`←`/`→` 切换。
 - `--dangerously-skip-permissions` 直接以 bypass 启动；`--allow-dangerously-skip-permissions` 保留兼容，普通启动已经允许切换。默认仍以 ask 开始，切换为 bypass 后才按该模式执行。首次以 bypass 启动时会先确认一次。
 
+### GitHub 工具：PR 审查讨论
+
+- `pr_review_threads`（只读）：按 PR 编号 `number` 查看未解决的讨论；`include_resolved:true` 也列出已解决的讨论。`total_count` 是整个 PR 的讨论数，`unresolved_count` 只统计本页；将 `next_cursor` 作为 `cursor` 传入可继续翻页。
+- `pr_reply`（写入）：用列表返回的 `thread_id` 和非空 `body` 回复该讨论，成功后返回新评论的 URL。
+- `pr_resolve_thread`（写入）：按 `thread_id` 将讨论标记为已解决；传 `resolve:false` 可重新打开，成功后返回 `resolved` 状态。
+
 ### 完全访问
 
 `dcl --yolo`（等同于 `--full-access`）是更彻底的 bypass：除了不询问，还**忽略 deny 规则**，并且命令在[沙箱](./sandbox.md)之外运行。首次使用时显示一次单独的警告。只在可以随时丢弃的机器上使用。
