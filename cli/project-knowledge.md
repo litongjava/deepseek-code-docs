@@ -4,7 +4,7 @@
 
 ## 用概览找到卡片
 
-`OVERVIEW.md` 是项目总图，可写架构、主流程和跨模块约束。用 `## 区域地图` 或 `## Area map` 开始区域列表，每行写「区域名、工作区相对路径、卡片文件名」。还没有卡片的区域写 `(no card)`：
+`OVERVIEW.md` 是项目总图，可写架构、主流程和跨模块约束。概览和卡片的标题、正文都用用户在本次会话中使用的语言。正文中只有地图条目的格式固定：`- <区域名>: <路径>, <路径> → <卡片>.md`。没有卡片时，箭头后写 `(no card)`。不论条目在哪个标题下，甚至没有标题，都能识别：
 
 ```markdown
 ---
@@ -12,7 +12,7 @@ name: overview
 verified_at: a1b2c3d
 watch: Cargo.toml, crates/*/Cargo.toml
 ---
-## Area map
+## 区域地图
 - 示例工程: examples → (no card)
 - 请求路由: src/router, src/request.rs → routing.md
 ```
@@ -31,15 +31,15 @@ paths: src/router/**, src/request.rs
 symbols: Router::dispatch
 verified_at: a1b2c3d
 ---
-## Responsibility
+## 职责
 把请求交给对应的处理器。
-## Entry points and flow
+## 入口与流程
 请求从 `src/request.rs` 进入，经 `src/router` 的 `Router::dispatch` 选择处理器。
-## Invariants and pitfalls
+## 不变量与坑
 未知的请求类型不能落入默认处理器。
-## Change together
+## 改动时一起改
 新增路由时，一起更新请求类型和分发测试。
-## Tests
+## 测试
 分别验证已注册和未知的请求类型。
 ```
 
@@ -49,7 +49,9 @@ verified_at: a1b2c3d
 
 引导语要求 Agent 先看概览；区域有卡就先读卡，再用源码核实。标为 `stale` 的卡只是线索。若本轮为弄懂一个区域查过多个文件，结束前应新建或更新卡片，只记核实过的文件和符号。引导语按本次请求可用的编辑工具说明怎么写：有 `ApplyPatch` 就用它，否则用 `Write` 新建、`Edit` 更新；没有编辑工具则报告需要改什么。核实旧卡后更新 `verified_at`，区域已删除才移除卡片。不要存凭据或原始日志。
 
-卡片用上例的五个英文小标题；正文沿用概览的语言。有卡但没有概览时，引导语要求探索后创建 `OVERVIEW.md`，依次使用 `What it is`、`Layers and dependency direction`、`Main flow`、`Area map`、`Global invariants`、`Build and verify`。地图按区域名排序，每个区域一行。
+卡片分节说明它负责什么、从哪里进入并如何执行、有哪些不变量和坑、哪些改动要一起做，以及怎样测试。已有文件若用另一种语言，局部修改沿用文件原有语言；只有整篇重写时才翻译，避免一份文件混用两种语言。
+
+有卡但没有概览时，探索后创建 `OVERVIEW.md`。分节说明项目是什么、分层与依赖方向、主流程、区域地图、全局不变量，以及如何构建与验证。地图按区域名排序，每个区域一行。标题可按语言习惯命名，不需要照抄示例。
 
 概览会进入新会话的首条消息，不需要每轮都改。只有增删或移动区域或 crate、主流程入口改变、发现全局不变量或新增卡片时才更新。让概览改动单独成一个 `docs(knowledge): …` 提交。审查时可用 `git show <提交> -- .agents/knowledge/OVERVIEW.md` 单看地图差异：逐项查路径和入口符号，确认不变量仍成立，再运行 `dcl doctor knowledge --strict`。诊断可发现失效路径，不能替你判断文字是否正确。
 
