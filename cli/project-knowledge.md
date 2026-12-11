@@ -1,5 +1,7 @@
 # 项目知识：概览与区域卡片
 
+项目知识**默认关闭**。要让新会话使用仓库里的概览和卡片，运行 `dcl config set knowledge.enabled true`，或在会话的 `/config` 中打开 **Project knowledge**。关闭时不会注入知识块，也不会提示卡片变化或建议读卡；`dcl doctor knowledge` 仍能检查文件。为什么改为默认关闭，见[两轮对比实验](../development/project-knowledge-evaluation.md)。
+
 想知道「请求从哪儿进、跨了哪些模块、改动后该跑哪些测试」，可以给这个区域写一张知识卡片。卡片和概览都放在仓库的 `.agents/knowledge/` 下，随代码提交。它们和[项目经验](./doctor.md#不经模型的检查)解决的问题不同：经验记一次故障的症状、根因和修复；卡片说明一片代码如何协同工作。
 
 ## 用概览找到卡片
@@ -59,7 +61,7 @@ verified_at: a1b2c3d
 
 会话第一次请求时，首条用户消息在 `# Experience` 之后带上 `# Project knowledge` 提醒。它包含概览正文和地图中的过期标记；没有概览时，改发每张卡片的路径和说明，索引太长则只发数量和搜索提示。**卡片正文不会随索引发送。** 工作区没有可用概览或卡片、使用内部草稿工作区，或首次请求时已关闭开关，都不会出现这个块。接收项目经验的子代理也按自己会话的工作区和开关加载。
 
-首条消息在会话内保持不变，恢复会话也不会重写它。开启开关时，后续回合在当前用户消息上报告 `New knowledge:`（新卡片的索引行）、`Removed knowledge:`（移除的名称）和 `Overview updated:`（只列新增或改写的正文行），不重发整份概览。
+知识块按首次请求时的内容冻结，恢复会话也不会重新生成。首次请求时关闭、后来才开启的会话不会补发概览；如需概览，请新建会话。开启开关时，后续回合在当前用户消息上报告 `New knowledge:`（新卡片的索引行）、`Removed knowledge:`（移除的名称）和 `Overview updated:`（只列新增或改写的正文行），不重发整份概览。
 
 当 `Read`、`Grep`（内容或文件列表）、`Glob` 或 CodeGraph 的 `codegraph_explore` 结果涉及 `paths` 覆盖的路径时，工具结果末尾会提示该读哪张卡片。例如：
 
@@ -67,16 +69,16 @@ verified_at: a1b2c3d
 This area has a project knowledge card: .agents/knowledge/routing.md (read it before exploring further).
 ```
 
-每个结果最多提示三张，每张卡片在同一会话只提示一次。如果已经用 `Read` 读了卡片，就不再提示；退出后恢复同一会话也不会重新提示。关闭开关后不发新的变化提醒或工具提示；要让首条消息也不带已有的知识块，请新建会话。
+每个结果最多提示三张，每张卡片在同一会话只提示一次。如果已经用 `Read` 读了卡片，就不再提示；退出后恢复同一会话也不会重新提示。中途关闭后，下一回合不再附上已冻结的知识块，也不发新的变化提醒或工具提示。重新开启后，原先冻结的知识块仍可使用。
 
 ## 开关与诊断
 
-`/config` 中的 **Project knowledge** 默认开启。也可以用命令行查看或更改同一个设置：
+`dcl config show` 可查看 `/config` 中 **Project knowledge** 的当前值。要开启、关闭或检查项目知识，可分别运行：
 
 ```bash
 dcl config show
-dcl config set knowledge.enabled false
 dcl config set knowledge.enabled true
+dcl config set knowledge.enabled false
 dcl doctor knowledge
 dcl doctor knowledge --strict
 ```

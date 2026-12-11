@@ -63,7 +63,7 @@
 如果个别历史会话待升级或无法读取，两种报告都会提示跳过了多少个会话，并保留其余会话的统计。此时零次只表示在**可读历史**中没有记录。查看统计不会升级或修复这些会话。
 
 其他本地检查：
-- `/doctor knowledge` 或独立命令 `dcl doctor knowledge` 检查[项目知识概览与区域卡片](./project-knowledge.md)，列出失效路径、跳过原因以及没有卡片的活跃目录。
+- `/doctor knowledge` 或独立命令 `dcl doctor knowledge` 检查[项目知识概览与区域卡片](./project-knowledge.md)。会话默认不使用项目知识，报告首行会显示 `Project knowledge: off for sessions`；诊断仍会列出失效路径、跳过原因以及没有卡片的活跃目录，无须先开启设置。
 - `/doctor errors` 列出无效的技能、代理、设置和快捷键文件，以及启动失败的 MCP 服务，同样不经过模型；所有配置都有效时只说明没有发现问题。
 - `/doctor` 和 `/doctor status` 的本地快照包含数据目录布局检查：`data layout` 显示 `layout.json` 的版本和状态，`data layout leftovers` 列出仍留在根目录的旧路径，`data layout unknown entries` 列出程序不认识的根条目。这些检查只读，不会触发迁移或删除文件；启动时打印的 `Data layout warning` 与它们对应。迁移步骤见[数据目录](./data-directory.md#布局迁移)。
 
