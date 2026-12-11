@@ -19,7 +19,7 @@ dcl 的每次工具调用都要经过权限检查：只读的操作通常直接�
 
 `Python` 工具不是只读命令，也不属于 Plan 模式自动放行的 Shell 命令：计划模式默认拒绝它，显式 `Python(...)` 规则也不能覆盖。需要执行时先切出 Plan 模式。
 
-在 `ask`、`accept-edits`、`plan` 和 `dont-ask` 模式下，Bash 或 PowerShell 遇到 `gh pr create`、`gh pr merge`、`gh pr comment`、`gh issue create` 或 `gh issue comment` 会拒绝执行，并提示对应的 `GitHub` 操作。例如，创建 PR 要用 `pr_create`；工具尚未加载时，先调用 `ToolLoad({"names":["GitHub"]})`。加载不等于批准，写入仍按当前模式审批；`plan` 不允许写入。查看 PR、检查状态或差异等查询仍可在 Bash 中使用 `gh pr view`、`gh pr checks`、`gh pr diff` 或 `gh api`。
+在 `ask`、`accept-edits`、`plan` 和 `dont-ask` 模式下，Bash 或 PowerShell 遇到 `gh pr create`、`gh pr merge`、`gh pr comment`、`gh issue create` 或 `gh issue comment` 会拒绝执行，并提示对应的 `GitHub` 操作。例如，创建 PR 要用 `pr_create`；工具尚未加载时，先调用 `ToolLoad({"names":["GitHub"]})`。加载不等于批准，写入仍按当前模式审批；`plan` 不允许写入。
 
 `auto` 和 `bypass` 不做这项拦截。其他模式下，如果有显式 allow 规则匹配命令（如 `Bash(gh pr create:*)`），或当前会话不能调用或加载 `GitHub`，Shell 也按原有权限规则处理；命中的 deny 规则仍然优先。
 
@@ -27,6 +27,20 @@ dcl 的每次工具调用都要经过权限检查：只读的操作通常直接�
 - 运行中切换：`Shift+Tab` 按 ask → accept-edits → plan → bypass → auto → ask 循环；也可以用 `/permissions <模式>`。普通 `dcl` 启动即可切换到 bypass，无需额外参数；auto 没有配置分类模型时跳过，直接回到 ask。
 - 不带参数的 `/permissions` 和 Claude Code 一样打开分页管理：Recently denied（本会话被拒绝的调用）、Allow、Ask、Deny（`Add a new rule…` 添加规则，选中规则可以删除；命令行和设置文件里的规则只读）、Auto mode（自动模式配置）、Workspace（工作目录和 `Add directory…`），`←`/`→` 切换。
 - `--dangerously-skip-permissions` 直接以 bypass 启动；`--allow-dangerously-skip-permissions` 保留兼容，普通启动已经允许切换。默认仍以 ask 开始，切换为 bypass 后才按该模式执行。首次以 bypass 启动时会先确认一次。
+
+### GitHub 工具与 Bash 中的 gh 怎么选
+
+准备 PR、汇总检查、处理审查讨论和写入用 `GitHub`；其他查询直接在 Bash 中运行 `gh`。
+
+| 要做什么 | GitHub 操作 |
+|---|---|
+| 提交前检查分支；创建或复用 PR | `pr_prepare`（只读）、`pr_create` |
+| 汇总 PR 状态、检查和失败日志 | `pr_status`（只读） |
+| 列出审查讨论；回复、解决或重新打开讨论 | `pr_review_threads`（只读）、`pr_reply`、`pr_resolve_thread` |
+| 评论或合并 PR | `pr_comment`、`pr_merge` |
+| 创建或评论 issue | `issue_create`、`issue_comment` |
+
+查看仓库用 `gh repo view`；查看或列出 issue、PR 用 `gh issue view`、`gh issue list`、`gh pr view` 或 `gh pr list`。看差异用 `gh pr diff`，查工作流运行用 `gh run list` 或 `gh run view`，其他 API 查询用 `gh api`。工具的每次写入都按当前模式审批，不会自动重试；提交后若返回 `outcome:"unknown"`，先查 GitHub 核实结果。
 
 ### GitHub 工具：准备和创建 PR
 
