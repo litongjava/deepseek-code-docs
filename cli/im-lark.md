@@ -54,6 +54,8 @@
 dcl im login lark --app-id "$LARK_APP_ID" --app-secret "$LARK_APP_SECRET" --name "Global Lark"
 ```
 
+PowerShell：`dcl im login lark --app-id "$env:LARK_APP_ID" --app-secret "$env:LARK_APP_SECRET" --name "Global Lark"`。
+
 `login` 会向所选平台请求 `tenant_access_token`，成功后才保存账号，并按 CLI 配置的界面语言提示运行 `dcl im run`。如果返回 `10014: app secret invalid`，请核对所选平台、App ID 与当前 App Secret，再重新登录。失败不会覆盖已有账号；此时提示的 `dcl im run` 仍可用于监听已经配置的账号，不会让被拒绝的凭证生效。`dcl im` 只列出已保存的账号，不代表已连接或已订阅消息。
 
 ## 3. 接收事件与主动推送
@@ -64,7 +66,7 @@ dcl im login lark --app-id "$LARK_APP_ID" --app-secret "$LARK_APP_SECRET" --name
 
 - **Webhook 回调入口**（仅 Desktop / `dc-server`；不转发给单独运行的 CLI）：
   - Lark：`POST http://<host>:<port>/api/im/webhook/lark`
-- **主动推送（`ImNotify`）**：配置完成后，任意 `deepseek-code` 会话可直接通过 `ImNotify` 向指定 `chat_id` 推送消息：
+- **主动推送**：在可使用 [ImNotify](./im.md#_5-用-imnotify-主动推送) 的会话中，向指定 `chat_id` 推送消息：
   ```json
   {
     "action": "send",
@@ -83,5 +85,7 @@ dcl im login lark --app-id "$LARK_APP_ID" --app-secret "$LARK_APP_SECRET" --name
 ## 5. 断开连接
 
 ```bash
-dcl im disconnect lark
+dcl im disconnect lark --account "账号ID"
 ```
+
+省略 `--account` 会移除全部 Lark 账号。

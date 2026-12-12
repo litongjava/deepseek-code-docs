@@ -11,13 +11,15 @@ dcl im login qq
 dcl im login qq --name "我的 QQ 助手"
 ```
 
-终端会显示二维码，下方附有同一个链接（终端显示不了二维码时，可把链接发到手机，在手机 QQ 中打开）。用**手机 QQ** 扫码，按页面提示确认后，机器人自动创建并绑定到扫码的 QQ 号，凭据保存在本机，之后无需再扫。二维码过期会自动刷新，按 Ctrl+C 可取消。
+两条命令选一条。终端会显示二维码，下方附有同一个链接（终端显示不了二维码时，可在自己的手机 QQ 中打开）。用**手机 QQ** 扫码，按页面提示确认后，机器人自动创建并绑定到扫码的 QQ 号，凭据保存在本机，之后无需再扫。二维码过期会自动刷新，最多生成 4 次，整个绑定流程限时 8 分钟，按 Ctrl+C 可取消。
 
 已经在 [QQ 开放平台](https://q.qq.com) 创建过机器人时，也可以直接填它的 AppID 和 AppSecret：
 
 ```bash
-dcl im login qq --app-id 102xxxxxx --app-secret "$QQ_APP_SECRET"
+dcl im login qq --app-id "$QQ_APP_ID" --app-secret "$QQ_APP_SECRET"
 ```
+
+PowerShell：`dcl im login qq --app-id "$env:QQ_APP_ID" --app-secret "$env:QQ_APP_SECRET"`。
 
 两种方式都会先向 QQ 换取一次访问令牌，验证通过才保存账号。
 
@@ -49,8 +51,8 @@ QQ 的机器人以「被动回复」方式回答：你发出的每条私聊消�
 
 `chat_id` 的格式为私聊 `user:<openid>`、群聊 `group:<group_openid>`。
 
-不再使用时断开：
+不再使用时断开一个账号（省略 `--account` 会移除全部 QQ 账号）：
 
 ```bash
-dcl im disconnect qq
+dcl im disconnect qq --account "账号ID"
 ```

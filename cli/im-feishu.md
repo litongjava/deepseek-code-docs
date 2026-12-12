@@ -29,6 +29,8 @@
    dcl im run
    ```
 
+   PowerShell 登录命令：`dcl im login feishu --app-id "$env:FEISHU_APP_ID" --app-secret "$env:FEISHU_APP_SECRET" --name "研发飞书"`。
+
    `login` 验证凭证后才保存账号。若返回 `10014: app secret invalid`，核对 App ID 和 App Secret 是否来自同一个国内飞书应用；登录失败不会覆盖已有账号。若新增账号前已有监听进程，用 Ctrl+C 停止旧进程再启动，保持监听终端运行。
 
 2. 在 **Events & Callbacks → Event Configuration（事件配置）** 编辑 **Subscription mode**，选择 **Receive events through persistent connection（使用长连接接收事件）** 并保存。再点 **Add Events**，在 **Tenant Token-Based Subscription** 下搜索 `im.message.receive_v1`，勾选 **Message received** 后点 **Add**。回到列表，确认该事件显示 **Tenant token**。只开通权限而不订阅事件，机器人不会收到单聊消息。
@@ -59,4 +61,4 @@
 { "action": "send", "channel": "feishu", "chat_id": "oc_xxxxxxxx", "text": "构建完成。" }
 ```
 
-Desktop / `dc-server` 的回调入口是 `POST /api/im/webhook/feishu`，不会转发给独立运行的 CLI。不再使用飞书渠道时，可在终端运行 `dcl im disconnect feishu`。
+Desktop / `dc-server` 的回调入口是 `POST /api/im/webhook/feishu`，不会转发给独立运行的 CLI。用 `dcl im disconnect feishu --account "账号ID"` 断开单个账号，省略 `--account` 会移除全部飞书账号。

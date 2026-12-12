@@ -43,9 +43,11 @@ dcl im login slack --token "$SLACK_BOT_TOKEN" --app-token "$SLACK_APP_TOKEN"
 dcl im run
 ```
 
-`login` 会先用 Bot Token 调 `auth.test`、用 App Token 打开一次 Socket Mode 连接，两者都通过才保存账号；账号名默认是「机器人名 @ 工作区名」，可用 `--name` 改。令牌前缀不对或已失效时会直接报错，不会覆盖已有账号。
+PowerShell 登录命令：`dcl im login slack --token "$env:SLACK_BOT_TOKEN" --app-token "$env:SLACK_APP_TOKEN"`。
 
-`dcl im run` 运行期间新登录的 Slack 应用会在 2 秒内自动接入，无需重启。
+`login` 会先用 Bot Token 调 `auth.test`、用 App Token 调 `apps.connections.open` 获取连接地址，两者都通过才保存账号；账号名默认是「机器人名 @ 工作区名」，可用 `--name` 改。令牌前缀不对或已失效时会直接报错，不会覆盖已有账号。
+
+`dcl im run` 约每 2 秒检查一次新账号，无需重启。
 
 ## 4. 验证收发
 
@@ -59,13 +61,13 @@ dcl im run
 
 3. 在频道里使用：先输入 `/invite @DeepSeek Code` 把应用拉进来（这是 Slack 内置命令，成功后频道里出现「DeepSeek Code was added to …」系统消息），再发 `@DeepSeek Code /help`。机器人的回复出现在该消息下的话题（thread）里；在话题里继续 @ 它会沿用同一个会话。
 
-   ![频道消息下的话题内回复，列出全部 IM 指令](../assets/im/slack/channel-thread.png)
+   ![频道消息下的话题内回复，列出 IM 指令](../assets/im/slack/channel-thread.png)
 
 4. 需要审批的工具调用会显示 **允许一次 / 本会话全部允许 / 拒绝** 按钮，点击后继续执行。
 
 ## 能力与限制
 
-- 单条回复最多 12,000 字，超出部分分段发送。
+- 普通长回答默认按 4,000 字分段，取 `settings.max_reply_chars` 和渠道上限（12,000 字）的较小值。
 - 目前只收发文字，不收发文件和图片。
 - 机器人只响应私信和 @ 它的消息，其他频道消息和机器人自己的消息都会忽略。
 
@@ -74,12 +76,11 @@ dcl im run
 `ImNotify` 可以向 Slack 会话主动推送文本，`chat_id` 填频道或私信的 ID（`C…` 或 `D…`，在 Slack 中打开频道详情可以看到）：
 
 ```json
-{ "action": "send", "channel": "slack", "chat_id": "C0123456789", "text": "构建完成。" }
+{ "action": "send", "channel": "slack", "chat_id": "频道ID", "text": "构建完成。" }
 ```
 
-不再使用时断开：
+不再使用时断开一个账号（省略 `--account` 会移除全部 Slack 账号）：
 
 ```bash
-dcl im disconnect slack
-dcl im disconnect slack --account <account_id>
+dcl im disconnect slack --account "账号ID"
 ```
