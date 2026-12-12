@@ -182,11 +182,20 @@ Git 本地操作用 `Bash`。`GitHub` 通过 `gh` 操作仓库，传 `operation`
 
 ### Browser
 
-连接已运行的 dsb。先 `start` 创建任务，或提供自己拥有的正整数 `task_id`（长 ID 可传十进制字符串）或 `DSB_TASK_ID`，不能并发共用任务。单步传 `method` 和 `params`；批量改传 `steps`（1–64 项，每项只有一个方法名，值为参数对象）。默认失败即停，`keep_going:true` 才继续。不要重放结果不确定的提交。
+在 `code` 里直接写 `dsb -e` 的 JavaScript，不再传 `method`、`steps` 或脚本文件。例如一次调用完成导航和标题读取：
 
-- 会话和导航：`start`、`close`、`go_to_url`、`go_back`、`go_forward`、`reload`、`get_url`、`get_title`、`get_tabs`、`new_tab`、`switch_tab`。
-- 观察和交互：`get_browser_state`、`find_text`、`get_form_state`、`click_element_by_index`、`click_element_by_role`、`click_element_by_selector`、`click_element_by_text`、`input_text`、`input_text_by_selector`、`input_text_by_label`。
-- 等待：`wait_for_element`、`wait_for_text`、`wait_for_load`、`wait_for_stable`、`wait_for_url`。
+```js
+Browser({
+  code: "await page.goto(browserUse.args.url); return await page.title()",
+  args: { url: "https://example.org" },
+  state: true
+})
+```
+
+- 工具说明里的 `Task binding` 标明未绑定或已绑定的 ID。通常省略 `task_id`；首次调用会分配 ID，恢复会话时复用。接管自己已有的任务时可在首次调用提供正整数 `task_id`（长 ID 用十进制字符串），或由宿主设置 `DSB_TASK_ID`。不要并发控制同一任务。
+- 无需另跑 `dsb health` 或读启动日志。连接本机回环 HTTP 地址失败时，工具调用 PATH 上的 `dsb` 并等待服务就绪；需先配置好后端。`DSB_AUTO_START=0` 可关闭自动启动。远端服务需自行启动。认证沿用 `DSB_SERVER_TOKEN`。
+- 默认检查任务是否存在，缺失才打开可见浏览器。只查帮助、手动启动、附着或释放任务时传 `ensure_page:false`，例如 `Browser({code:"return await browserUse.close({})", ensure_page:false})`。不要关闭共享服务。
+- 脚本上限 1 MiB。`args` 通过 `browserUse.args` 读取；`state:true` 附加页面状态。`timeout_ms` 为脚本执行时限（1–900000 毫秒，默认 300000）。结果不确定时先观察，不要重放提交。`sensitive:true` 隐藏 CLI 标题中的代码并减少服务端诊断。审批详情仍会显示输入，也不会清除会话记录或返回值，勿传入密钥。
 
 ### 技能、脚本与兼容工具
 
