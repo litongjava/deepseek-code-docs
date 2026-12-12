@@ -39,7 +39,9 @@
   ● Updated src/calc.py (+7 -0) (click to expand)
   ```
 
-- `WebFetch` 和 `WebSearch` 的标题和 Claude Code 一样写成 `Fetch(https://example.com/)` 和 `Web Search("rust async")`。
+- Bash 有描述时，标题显示为 `Bash(检查分支,git branch)`。没有描述时只显示命令。独立运行的命令保留 `detach` 标记，例如 `Bash(启动服务,detach,npm run dev)`。
+- 批量调用的标题按输入顺序列出参数，例如 `Grep(pattern: TODO, path: src; FIXME)`、`Web Search("rust async", "tokio")` 和 `Fetch(https://a.example/, https://b.example/)`。超过三项时显示前两项和剩余数量，展开查看完整列表。
+- Windows 盘符和网络共享路径使用普通写法，例如 `C:\work\src` 和 `\\server\share`。显示格式不改变文件操作的目标。
 - 多个工具并行运行时，按开始顺序依次显示，各自在结束时原位换成结果，标题里带着参数，不会混淆。
 
 MCP 调用只显示一个包含工具名和参数的标题，完成后在原位置补上结果，不附加 `Exploration: ...` 摘要。响应直接显示文本正文和嵌入资源的文本，去掉 `content`、`type`、`text` 等协议包装；图片、音频显示附件说明，资源链接保留名称和地址。展开结果、详细记录和恢复会话沿用同一正文展示方式。正文自身是 JSON 时保留原文。
