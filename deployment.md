@@ -4,19 +4,20 @@
 
 ## 本地开发与预览
 
-```powershell
-npm.cmd ci
-npm.cmd run dev
+```sh
+npm ci
+npm run dev
 ```
 
-开发地址：`http://127.0.0.1:5174`。
+开发地址：`http://localhost:5174/`。Windows PowerShell 如果阻止运行 `npm.ps1`，可将 `npm` 换为 `npm.cmd`。
 
-```powershell
-npm.cmd run build
-npm.cmd run preview
+```sh
+npm run check
+npm run build
+npm run preview
 ```
 
-生产构建预览地址：`http://127.0.0.1:4174`。构建输出位于 `.vitepress/dist`。预览命令用于验收构建产物，正式部署使用静态托管平台或 Web 服务器。
+生产构建预览地址：`http://localhost:4174/`。构建输出位于 `.vitepress/dist`。预览命令用于验收构建产物，正式部署使用静态托管平台或 Web 服务器。
 
 ## 部署到站点根路径
 
@@ -28,22 +29,25 @@ GitHub Pages 等托管服务应通过其构建工作流上传该目录；如果�
 
 ## 部署到子路径
 
-例如 `https://example.com/deepseek-code/`，构建前设置：
+例如 `https://example.com/deepseek-code/`，在 Linux 或 macOS 上执行：
+
+```sh
+export DOCS_BASE=/deepseek-code/
+npm run build
+npm run preview
+```
+
+Windows PowerShell：
 
 ```powershell
 $env:DOCS_BASE = '/deepseek-code/'
-npm.cmd run build
-npm.cmd run preview
+npm run build
+npm run preview
 ```
 
-此时本地预览地址为 `http://127.0.0.1:4174/deepseek-code/`。服务器也应把产物放到对应 URL 前缀下。路径必须以 `/` 开头和结尾。
+此时本地预览地址为 `http://localhost:4174/deepseek-code/`。服务器也应把产物放到对应 URL 前缀下。路径必须以 `/` 开头和结尾。
 
-恢复根路径构建：
-
-```powershell
-$env:DOCS_BASE = '/'
-npm.cmd run build
-```
+恢复根路径时，在 Linux 或 macOS 上执行 `unset DOCS_BASE`，在 PowerShell 中执行 `$env:DOCS_BASE = '/'`，再运行 `npm run build`。
 
 Linux CI 可使用 `DOCS_BASE=/deepseek-code/ npm run build`。
 
@@ -52,14 +56,14 @@ Linux CI 可使用 `DOCS_BASE=/deepseek-code/ npm run build`。
 原始图片资源统一放在工程根目录 `assets/`，Markdown 使用相对路径引用：
 
 ```md
-![浏览器调试指南页面](./assets/docs-browser.png)
+![文档站标识](./assets/logo.svg)
 ```
 
 VitePress 会处理 Markdown 中的图片引用，将资源包含在构建产物中。不要只上传 Markdown 或遗漏 `.vitepress/dist/assets`。`assets/logo.svg` 是本站自绘标识，不是官方品牌标志。
 
 ## 发布前验收
 
-- 运行构建，确认没有无效内部链接错误。
+- 运行 `npm run check` 和 `npm run build`，确认没有失效的页面、图片或锚点。移动页面时更新站内链接，在 `assets/_redirects` 中保留旧地址的跳转，检查构建产物根目录包含 `_redirects`。
 - 用生产预览检查首页、侧栏、全文搜索和深层页面刷新。
 - 检查截图清晰、无真实凭据，图片和代码块在窄窗口可读。
 - 若部署到子路径，按实际 `DOCS_BASE` 再构建和验收。

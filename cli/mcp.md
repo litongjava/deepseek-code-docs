@@ -145,4 +145,4 @@ CodeGraph 接入后可在 Plan 中查询符号、源码和调用关系；即使�
 
 ## 在内置 `brush` 中串行调用 MCP
 
-当默认工具 Shell 为内置 `brush` 时，当前已启用的 `mcp__<server>__<tool>` 工具会自动去掉 `mcp__` 前缀，以 `<server>__<tool>` 命令暴露给 `brush`（支持 `--key value`、`--json '{...}'`、`--stdin`、`--help`、管道与 `$()` 组合），便于在单次 `Bash` 调用中串行执行多步 MCP 操作；MCP 返回的图片会自动落盘并作为多模态附件随本次 `Bash` 结果直接回传给模型，详见[设置：内置 brush](./settings.md#内置-brushrust-posixbash-shell)。
+当默认工具 Shell 为内置 `brush` 时，当前已启用的 `mcp__<server>__<tool>` 工具会自动去掉 `mcp__` 前缀，以 `<server>__<tool>` 命令暴露给 `brush`（支持 `--key value`、`--json '{...}'`、`--stdin`、`--help`、管道与 `$()` 组合），便于在单次 `Bash` 调用中串行执行多步 MCP 操作；MCP 返回的图片会自动落盘并作为多模态附件随本次 `Bash` 结果直接回传给模型，详见[设置：内置 brush](./settings.md#内置-brush-rust-posix-bash-shell)。
