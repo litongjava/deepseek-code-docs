@@ -1,8 +1,8 @@
 # 工作流
 
-工作流是一段 JavaScript 脚本，按固定步骤编排多个子代理：先并行审查，再逐条核实，最后汇总。和 Claude Code 一样，模型通过 `Workflow` 工具启动工作流，工作流在后台运行，你可以用 `/workflows` 查看进度或停止。
+工作流是一段 JavaScript 脚本，按固定步骤编排多个子代理。让模型通过 `Workflow` 在后台启动脚本，用 `/workflows` 查看进度或停止。`/workflows run` 执行的是另一种 Markdown 任务说明，不是 JavaScript。
 
-工作流可能启动很多子代理、消耗大量 token，所以模型**只在你明确要求时**才使用它，例如你说"用工作流跑一下"、"让多个代理分头审查"，或者调用了要求使用工作流的技能和命令。其他情况下模型会改用单个子代理，或者先告诉你工作流大概要做什么、花多少，再问你。
+工作流可能启动很多子代理、消耗大量 token。明确告诉模型要运行的脚本、文件范围和预算。例如把下面的脚本保存为 `.claude/workflows/review-changes.js`，然后输入：`用 Workflow 运行 review-changes，args 为 {"files":["README.md"]}`。
 
 决定委派后，可以用 [task-template](./skills.md#task-template) 写清每个子任务的范围和验收条件。
 
@@ -13,8 +13,8 @@
 ```javascript
 export const meta = {
   name: 'review-changes',
-  description: 'Review changed files and verify each finding',
-  phases: [{ title: 'Review' }, { title: 'Verify' }],
+  description: 'Review the specified files',
+  phases: [{ title: 'Review' }],
 }
 
 const files = args.files
@@ -35,7 +35,7 @@ return reviews
 
 - 脚本可以使用顶层 `await`，用 `return` 返回结果。
 - 每个 `agent()` 是一个独立的 `dcl -p` 子进程，沿用当前会话的提供商、模型和权限模式；同时最多运行 4 个。
-- 脚本最大 512 KiB，在 dcl 内置的 QuickJS 引擎中执行，不需要安装 Node.js。
+- 脚本最大 512 KiB，在 dcl 内置的 QuickJS 引擎中执行，不需要安装 Node.js。Android 构建不支持脚本运行器。
 - 工作流只能从主会话启动，子代理里不能再启动工作流。
 
 ## 保存的工作流
@@ -43,14 +43,14 @@ return reviews
 把脚本保存为 `.js` 或 `.mjs` 文件，就可以按名字调用：
 
 - 项目：`.claude/workflows/名称.js`
-- 用户：[数据目录](./data-directory.md)下的 `workflows/名称.js`
+- 用户：[数据目录](./data-directory.md)下的 `tasks/workflows/名称.js`
 
-然后对模型说"运行 review-changes 工作流"即可，项目里的同名文件优先。
+项目里的同名文件优先，同一目录先找 `.js` 再找 `.mjs`。`Workflow` 按 `scriptPath`（文件）、`script`（内联脚本）、`name`（保存的名称）的顺序取脚本。
 
 ## 运行和恢复
 
-- 调用后立即返回任务 ID，工作流在后台运行；完成时和后台命令一样通知模型，模型会查看结果。
-- 每次调用都会把脚本保存到会话目录，并在结果里返回路径。要修改，让模型编辑这个文件，再用同一个 `scriptPath` 重新运行。
+- 调用返回任务 ID 和运行 ID。用任务 ID 交给 `TaskGet` 查进度、`TaskStop` 停止；结束时通知模型。
+- 每次运行都保存一份 `script.js`，返回 `script_path`。要修改，让模型编辑这份副本，再用 `scriptPath` 指向它。
 - `agent()` 的结果按（提示词、选项）缓存。用 `resumeFromRunId` 恢复之前的运行时，没有改动的调用直接使用缓存结果，只有修改过或新增的调用重新执行。恢复前先停止原来的运行。
 
 ## /workflows
@@ -61,7 +61,7 @@ return reviews
 - 最新的日志；
 - 运行中每秒刷新两次，按 `s` 停止。
 
-没有交互终端时，`/workflows` 以文本列出运行记录。运行记录保存在数据目录的 `workflows/<会话ID>/<运行ID>/` 下：`run.json`（启动信息）、`progress.jsonl`（阶段、子代理和日志事件）、`status.json`（结束状态）。
+交互会话没有可用的全屏终端时，`/workflows` 以文本列出运行记录。运行记录保存在数据目录的 `tasks/workflows/<会话ID>/<运行ID>/` 下：`run.json`（启动信息）、`progress.jsonl`（阶段、子代理和日志事件）、`status.json`（结束状态）。`resumeFromRunId` 只能引用同一会话的运行 ID；缓存键不包含文件内容，文件变了但提示词和选项没变时，应发起全新运行。
 
 也可以用 `/tasks` 查看后台任务，在任务视图里停止。
 
