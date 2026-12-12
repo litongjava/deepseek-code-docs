@@ -20,7 +20,7 @@
 
 1. `--coordination-dir <目录>`。
 2. 环境变量 `DEEPSEEK_CODE_COORDINATION_DIR`。
-3. `~/.deepseek-code/coordination/v1`。
+3. 用户主目录下的 `.deepseek-code/coordination/v1`（不随数据目录改变）。
 
 相对路径以启动 dcl 时所在的目录为准，即使同时用了 `-C`。不同协调目录各有一份列表。使用自定义目录时，启动会话和查看列表的命令都应指向同一个目录。
 
@@ -31,12 +31,14 @@
 ```bash
 dcl sessions live
 dcl sessions live --json
-dcl --coordination-dir "$HOME/dcl-coordination" sessions live --json
+dcl --coordination-dir ./dcl-coordination sessions live --json
 ```
 
-例如，从一个终端用 `dcl --coordination-dir "$HOME/dcl-coordination"` 启动会话，再从另一个终端运行上面的第三条命令。`sessions live` 是只读查看，即使未启用登记也能运行。协调目录尚无登记时，文本输出显示 `No live local sessions.`，JSON 返回空的 `groups`。`sessions list` 和 `sessions show` 仍用于查看保存的会话与消息。
+例如，从一个终端用 `dcl --coordination-dir ./dcl-coordination` 启动会话，再从另一个终端的**同一目录**运行上面的第三条命令。`sessions live` 是只读查看，即使未启用登记也能运行，不会创建缺失的协调目录。尚无登记时，文本输出显示 `No live local sessions.`，JSON 返回空的 `groups`。`sessions list` 和 `sessions show` 仍用于查看保存的会话与消息。
 
-文本视图按会话分组，显示参与者角色、PID、活动状态、进程状态、心跳、工作区和分支。异常退出的实例记录仍可能显示为 `gone` 或 `unknown`，可结合心跳判断；`unresponsive` 只表示心跳超出时限。`--json` 输出一个 JSON 对象，含 `format_version`（当前为 `1`）、`groups`（含完整会话与实例 ID）和 `truncated`。两种输出都最多显示 100 个参与者。
+文本视图按数据目录标识和会话分组，显示参与者角色、PID、活动状态、进程状态、心跳、工作区和分支。正常每 5 秒更新一次心跳；`unresponsive` 表示心跳超过 15 秒未更新，不等于进程已退出。异常退出的实例记录仍可能显示为 `gone` 或 `unknown`。
+
+`--json` 输出一个对象，包含 `format_version`（当前为 `1`）、`root`（协调目录）、`domain_id`、`coverage`、`observed_ms`、`groups`（含完整会话与实例 ID）和 `truncated`。两种输出都最多显示 100 个参与者。`truncated` 为 `true` 时，没列出某个会话不代表它不在线。
 
 ## 查看失败
 
