@@ -17,7 +17,7 @@
 
 表单有三项：
 
-- **name**　名字，可以用字母、数字、中文、`-` 和 `_`，不能与内置命令相同。
+- **name**　名字，可以用字母、数字、中文、`-` 和 `_`，不能与[内置命令及其别名](./interface.md#常用斜杠命令)相同。`doctor`、`autocompact`、`compact-reminder`、`compact-min` 以及以 `mcp__` 开头的名字也保留给系统使用。
 - **description**　补全菜单里显示的说明，留空时取提示词的第一行。
 - **prompt**　发送给模型的内容，可以粘贴多行文本。
 
@@ -45,7 +45,7 @@
 
 [deepseek-browser-use](https://github.com/litongjava/deepseek-browser-use) 是让模型用 `dsb` 命令操作浏览器的技能。每个项目的网址和检查步骤不同，适合存成别名。
 
-先确认当前项目能使用这个技能：`dcl skills state deepseek-browser-use` 显示 `user` 或 `always`。没有安装时，把仓库里的技能目录放到 `~/.deepseek-code/skills/deepseek-browser-use/`，里面要有 `SKILL.md`。`dsb` 命令和后端的安装方法在技能的 `references/setup.md` 里。
+先用 `dcl skills state deepseek-browser-use` 确认模型能使用这个技能（`user`、`name-only` 或 `always`）。没有安装时，把仓库里的技能目录放到[数据目录](./data-directory.md)的 `skills/deepseek-browser-use/`，里面要有 `SKILL.md`。`dsb` 命令和后端的安装方法在技能的 `references/setup.md` 里。
 
 在 `/alias` 面板新增 `check-web`，**prompt** 填写：
 
@@ -72,18 +72,18 @@
 
 ## 保存位置
 
-每个别名是数据目录里的一个文件：`~/.deepseek-code/alias/<项目目录名>/<名字>.md`。它不在仓库里，本机路径不会随代码提交。
+每个别名是[数据目录](./data-directory.md)里的一个文件：`alias/<项目目录名>/<名字>.md`。它不在仓库里，本机路径不会随代码提交。
 
 ```markdown
 ---
 name: pull
-description: Pull the three deepseek-code repositories
+description: 更新项目下的三个仓库
 disable-model-invocation: true
 ---
-Pull these repositories:
-- D:\projects\deepseek-code-docs
-- D:\projects\deepseek-code-java-sdk
-- D:\projects\deepseek-code
+依次拉取以下仓库的更新：
+- ./docs
+- ./sdk
+- ./app
 ```
 
 也可以直接编辑或新建这些文件。dcl 以最近的含 `.git` 的目录作为项目，在子目录里启动也能用；没有 `.git` 时，以启动目录为项目。手写目录还没有 `.workspace` 时，第一个加载它的项目会写入自己的根路径。同名的另一个项目使用 `<项目目录名>-2`，后续重名依次编号。内置命令及其别名（如 `help`、`new`）是保留名，手写文件使用这些名字会在 `/alias` 列表中显示为无效。

@@ -11,7 +11,7 @@
 ```markdown
 ---
 name: overview
-verified_at: a1b2c3d
+verified_at: <核实时的提交号>
 watch: Cargo.toml, crates/*/Cargo.toml
 ---
 ## 区域地图
@@ -31,7 +31,7 @@ name: routing
 description: 修改路由选择或请求分发时阅读
 paths: src/router/**, src/request.rs
 symbols: Router::dispatch
-verified_at: a1b2c3d
+verified_at: <核实时的提交号>
 ---
 ## 职责
 把请求交给对应的处理器。

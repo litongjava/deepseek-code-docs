@@ -28,7 +28,7 @@ my-skill/
 `-- assets/          可选：进入产物而不是说明的文件
 ```
 
-`SKILL.md` 的正文只在技能被调用时加载。把常用规则、适用条件和路由放在正文，把只在某些模式下需要的细节放进 `references/`。
+除设为 [`always`](./skills.md#技能状态) 的技能外，`SKILL.md` 的正文在技能被调用时加载。把常用规则、适用条件和路由放在正文，把只在某些模式下需要的细节放进 `references/`。
 
 例如，在 `skills/meeting-notes/SKILL.md` 写入：
 
@@ -57,6 +57,16 @@ python3 "$creator/scripts/init_skill.py" my-skill --path "$data_dir/skills"
 
 ```bash
 python3 "$creator/scripts/quick_validate.py" "$data_dir/skills/my-skill"
+```
+
+Windows PowerShell 中对应的创建与校验命令（技能名最多 100 个字符）：
+
+```powershell
+$dataDir = if ($env:DEEPSEEK_CODE_DATA_DIR) { $env:DEEPSEEK_CODE_DATA_DIR } else { "$HOME\.deepseek-code" }
+$creator = "$dataDir\skills\bundled\skill-creator"
+py -3 "$creator\scripts\init_skill.py" my-skill --path "$dataDir\skills"
+# 编辑 SKILL.md 后再校验
+py -3 "$creator\scripts\quick_validate.py" "$dataDir\skills\my-skill"
 ```
 
 `quick_validate.py` 检查 frontmatter 是否是映射、`name` 和 `description` 是否存在、名称字符（字母、数字、`-`、`_`、`:`、`.`）、布尔字段以及未完成的 `[TODO: ...]` 占位。它按 DeepSeek Code 的宽松规则接受未知键，不会因为额外的 `metadata` 等字段报错。验证通过只说明结构正确，不说明技能内容一定合适。

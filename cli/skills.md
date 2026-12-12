@@ -4,7 +4,13 @@
 
 ## 启用随附技能
 
-dcl 首次启动时把随附技能安装到数据目录的 `skills/bundled/<名称>/`。`skill-creator`、`dc-docs`、`llm-proxy-data-troubleshooting` 和 `project-docs` 默认启用（`user`）；`codegraph` 在 `PATH` 中能找到其可执行文件时默认为 **`always`**（首轮直接注入完整 CLI 使用说明并自动检测当前工作区或 Git worktree 主仓库是否已有 `.codegraph/codegraph.db`：未初始化且为 Git 目录时提示模型执行非交互的 `codegraph init -y`，不在后台自动建库；非 Git 目录提示跳过 `codegraph init`；未安装 `codegraph` 时默认为 `off`、0 token 开销）；其他随附技能默认是 `off`。可先查看说明，再按需要启用：
+dcl 首次启动时把随附技能安装到数据目录的 `skills/bundled/<名称>/`。没有保存过状态时：
+
+- `skill-creator`、`computer-use`、`dc-docs`、`llm-proxy-data-troubleshooting`、`paddle-ocr-docs` 和 `project-docs` 默认启用（`user`）。
+- `PATH` 中能找到 `codegraph` 时，该技能默认为 `always`。首轮提供完整 CLI 说明，并检查工作区或 Git worktree 主仓库的 `.codegraph/codegraph.db`。Git 目录尚未初始化时提示模型执行 `codegraph init -y`，不会在后台自动建库；非 Git 目录提示跳过。
+- 其他随附技能默认 `off`，不占用上下文。未安装 `codegraph` 时对应技能也默认关闭。
+
+可先查看说明，再按需要启用：
 
 ```bash
 dcl skills list
@@ -133,4 +139,4 @@ MCP 服务列在 `/tools` 的 Mcp 页。各面板的操作方式如下：
 /skills state translate-zh-en user-only
 ```
 
-现在可用 `/translate-zh-en <文本>` 翻译。也可以在 `/plugins` 的 Installed 页按 `Enter` 选择状态。技能从哪里读取见[数据目录](./data-directory.md#技能从哪里读取)，创建新技能见[用 skill-creator 创建技能](./skill-creator.md)。
+现在可用 `/translate-zh-en <文本>` 翻译。也可以在 `/skills` 的 Installed 页按 `Enter` 选择状态。技能从哪里读取见[数据目录](./data-directory.md#技能从哪里读取)，创建新技能见[用 skill-creator 创建技能](./skill-creator.md)。

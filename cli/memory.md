@@ -1,6 +1,6 @@
 # 长期记忆
 
-长期记忆跨对话保存重要的事实。运行时将记忆保存为 Markdown 文件。[用户画像](#用户画像)直接保存正文。其他 Markdown 记忆按索引组织：模型先按索引找到条目，再用 `Read` 读取正文；新增条目用 `Write`，更新已有条目先 `Read` 再 `Edit`。保存成功时引擎同时维护索引行，无需手动向 `MEMORY.md` 追加链接。Desktop 的“记忆”页可以浏览、搜索和编辑，旧版本留在 `data/memory.sqlite3` 中的条目作为归档保留，可在面板的“Legacy archive / remote settings”中查看和管理。
+长期记忆跨对话保存重要的事实。运行时将记忆保存为 Markdown 文件。[用户画像](#用户画像)直接保存正文。其他 Markdown 记忆按索引组织：模型按索引找到条目，用 `Read` 读取正文，再用当前会话的[文件编辑工具](./tools.md#启用与按需加载)更新。保存成功时引擎同时维护索引行，无需手动向 `MEMORY.md` 追加链接。Desktop 的“记忆”页可以浏览、搜索和编辑，旧版本留在 `data/memory.sqlite3` 中的条目作为归档保留，可在面板的“Legacy archive / remote settings”中查看和管理。
 
 远程 MemEx 后端和模型工具 `memory_search`、`memory_ingest` 已移除。新消息不会自动检索记忆正文，回复结束也不会把本轮对话写成记忆。续接旧会话时，过去自动附加的记忆片段会被跳过。要找回当前会话压缩前的原文，见 [ContextSearch](./tools.md#contextsearch)。
 
@@ -82,14 +82,15 @@ dcl memory import memories.json --preview
 dcl memory clear --yes
 ```
 
-以上命令操作的是归档中的条目。按项目或会话管理的 Markdown 记忆使用 `memory files`：
+以上命令只操作旧归档。用 `dcl memory dream-status` 查看归档整理状态；模型整理和自动整理的设置见[记忆子命令](./index.md#按任务找子命令)。按项目或会话管理的 Markdown 记忆使用 `memory files`：
 
 ```bash
 dcl memory files --project PROJECT_ID list
 dcl memory files --session SESSION_ID list 部署
 dcl memory files put preferences.md ./preferences.md
 dcl memory files delete preferences.md --version HASH
-dcl memory files repair --confirm TOKEN
+dcl memory files repair
+dcl memory files --session SESSION_ID rebind --project-path PROJECT_PATH
 ```
 
 上例中的 `./preferences.md` 是 UTF-8 Markdown 文件。例如：
@@ -107,6 +108,6 @@ metadata:
 
 `metadata.type` 可选 `user`、`feedback`、`project` 或 `reference`。其中 `feedback` 和 `project` 的正文还须填写 `## Why` 和 `## How to apply`。
 
-修改已有条目时必须提供上一次读到的版本，否则会以冲突拒绝；`repair` 先输出预览和 token，确认后才写入。
+索引条目文件最多 64 KiB。默认按当前工作区选择记忆；修改已有条目时用 `put … --version HASH` 提供上次读到的版本，否则会以冲突拒绝。`repair` 修复目录，`rebind` 重新绑定会话记忆，不移动工作区或文件（须用 `--session`，不能同时指定 `--project`）。先看预览，核对后在原命令末尾加 `--confirm` 和预览给出的确认值。
 
 输出是 JSON，方便在脚本中使用。`update` 不指定 `--importance` 时保留原来的重要性。
