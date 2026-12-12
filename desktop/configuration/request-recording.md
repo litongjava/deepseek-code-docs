@@ -1,6 +1,6 @@
 # 请求记录
 
-Desktop 可以把会话中发给模型的 HTTP 请求与原始响应保存到本机，用于排查模型请求、上下文压缩和工具调用问题。默认关闭；与 CLI 使用同一数据目录时，两者读取同一份 `config/settings.json`。
+Desktop 可以把会话中发给模型的 HTTP 请求与原始响应保存到执行端，用于排查模型请求、上下文压缩和工具调用问题。默认关闭；与 CLI 使用同一数据目录时，两者读取同一份 `config/settings.json`。
 
 ::: warning 隐私与分享
 请求体和响应正文不脱敏，可能包含完整对话、发给模型的文件内容、工具参数与结果。认证请求头会被移除，但正文中的密钥和个人信息仍可能保留。分享前请检查所有文件，只提供必要内容。
@@ -8,7 +8,7 @@ Desktop 可以把会话中发给模型的 HTTP 请求与原始响应保存到本
 
 ## 在 Desktop 中开启
 
-1. 找到 Desktop 实际使用的[数据目录](../maintenance/data.md#数据位置)。默认是 Linux / macOS 的 `~/.deepseek-code`、Windows 的 `%USERPROFILE%\.deepseek-code`；设置过 `DEEPSEEK_CODE_DATA_DIR` 时使用该目录。
+1. 找到执行端的[数据目录](../maintenance/data.md#数据位置)。设置过 `DEEPSEEK_CODE_DATA_DIR` 时使用该目录。连接服务器时请在服务器上操作，账号登录用[该账号的数据目录](../guide/accounts.md#数据保存在哪里)。**通用 → 打开配置文件**打开的是界面偏好，不是请求记录配置。
 2. 编辑其中的 `config/settings.json`，合并以下字段。文件不存在时可新建，已有其他设置时不要覆盖整份文件。
 3. 保存后发送一条新消息，在数据目录的 `diagnostics/request-records` 中检查对应会话目录。
 
@@ -20,9 +20,9 @@ Desktop 可以把会话中发给模型的 HTTP 请求与原始响应保存到本
 }
 ```
 
-保存后用一条新消息验证设置是否生效；已发出的请求不会补录。Desktop 为后续模型请求准备记录选项时读取此设置；它属于应用数据目录配置，不是浏览器或桌面窗口的外观偏好。关闭时将 `enabled` 改为 `false`，已有记录不会立即删除。
+Desktop 为后续模型请求准备记录选项时读取此设置，已发出的请求不会补录。关闭时将 `enabled` 改为 `false`，已有记录不会立即删除。
 
-如果 Desktop 进程设置了 `DEEPSEEK_CODE_RECORD_REQUESTS`，环境变量的有效值优先于文件配置：`1`、`true` 开启，`0`、`false` 关闭。也可以从终端直接开启：
+如果执行进程设置了 `DEEPSEEK_CODE_RECORD_REQUESTS`，环境变量的有效值优先于文件配置：`1`、`true` 开启，`0`、`false` 关闭。服务器上这是进程级设置，不适合只为一个账号排查。要从终端启动本机 Desktop 并开启记录：
 
 Linux / macOS：
 
