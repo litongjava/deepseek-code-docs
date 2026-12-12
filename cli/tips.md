@@ -6,15 +6,13 @@
 
 ```text
 ✢ Simmering… (8s · ↓ 1.3k tokens · thinking)
-  ⎿  Tip: Use /plan for larger changes: the model investigates read-only and asks before editing
+  ⎿  Tip: /status shows the session, model, permission mode and servers in use
 ```
 
 ## 选择规则
 
-提示的设计参照 Claude Code：
-
 - **冷却期**：每条提示有冷却期，以会话为单位。显示过的提示要隔若干个会话才会再次出现，所以同一个会话里每一轮看到的都不一样，可选的提示用完后就不再显示。
-- **适用条件**：例如"用 `/lsp` 安装语言服务器"只在本机缺少某个语言服务器时出现，"Bash 工具在 Windows 上运行 PowerShell"只在 Windows 上出现。
+- **适用条件**：例如安装语言服务器的 `/lsp` 提示只在本机缺少相应服务器时出现。Windows 上可能看到提到 PowerShell 的提示，但这不是实际 Shell 检测结果。模型命令默认用 `brush`，请用 `dcl config show` 核对[Shell 配置](./settings.md#shell-配置)。
 - **选择顺序**：在满足条件的提示中，优先选择最久没有显示过的那一条。
 
 显示记录保存在[数据目录](./data-directory.md)的 `config/tips.json` 中，删除这个文件会重新开始轮换。
@@ -32,7 +30,7 @@
 
 ## 关闭
 
-在 `settings.json` 中设置：
+在数据目录的 `config/settings.json` 中设置：
 
 ```json
 { "spinnerTipsEnabled": false }

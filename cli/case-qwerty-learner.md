@@ -1,84 +1,67 @@
 # 实战：用 dcl 修复开源项目 Issue
 
-本文记录用 `dcl` + DeepSeek `deepseek-flash` 修复 [qwerty-learner #1095](https://github.com/RealKai42/qwerty-learner/issues/1095)（修好 Tauri 桌面端，并修复几个 Web 端 bug）的完整过程，可作为用 dcl 处理真实仓库任务的参考流程。日期：2026-10-21。
+[qwerty-learner #1095](https://github.com/RealKai42/qwerty-learner/issues/1095) 同时涉及桌面端和多个网页问题。下面以词典页在窄窗口被裁切为例，演示如何限定任务、保存执行记录，并用截图和元素位置核实结果。仓库现状可能与示例不同，先确认能复现再改代码。
 
 ## 准备
 
-```bash
-git clone git@github.com:litongjava/qwerty-learner.git
-cd qwerty-learner
-git checkout -b fix/issue-1095
-yarn install --frozen-lockfile        # 让 dcl 能运行 tsc / eslint / prettier
+先[配置 DeepSeek](./deepseek.md)，再在独立工作副本建分支：
 
-export DEEPSEEK_API_KEY=<你的 API Key>
-export DEEPSEEK_BASE_URL=https://api.deepseek.com/anthropic
+```bash
+git clone https://github.com/RealKai42/qwerty-learner.git
+cd qwerty-learner
+git switch -c fix/issue-1095
 ```
+
+检查仓库说明、依赖和安装脚本，确认可信后按项目要求安装。使用 Yarn Classic 和对应锁文件的版本可执行 `yarn install --frozen-lockfile`。在改动前先跑相关检查，记下已有错误，不要让模型顺手修复无关问题。
 
 ## 拆分任务
 
-Issue 是一份多项提案。把它拆成**可以单独验证、单独提交**的小任务，每个任务一个提示词文件，明确：
+把提案拆成能单独验证和提交的任务，每项只给必要的 Issue 摘要、允许修改的文件、检查方法和成功条件。比如：
 
-- 背景（引用 issue 原文中的问题描述）；
-- 要改什么、不能改什么（"Do not modify any other file"）；
-- 验证命令和期望结果（例如"tsc 不新增错误，HEAD 上已有 4 个错误"）；
-- "Do not commit"，由人审查 diff 后提交。
-
-| 任务 | 内容 | 验证 |
+| 任务 | 改动范围 | 验证 |
 |---|---|---|
-| t1 | `.gitattributes` 补齐 `icns`/`jpg`/`mp3` 等二进制声明 | `git check-attr -a` |
-| t2 | 缩放窗口时只有跨越移动端断点才重载页面 | tsc、eslint、prettier |
-| t3 | 发音请求 URL 转义（下划线转空格 + `encodeURIComponent`） | tsc、eslint，curl 实测有道接口 |
-| t4 | 桌面端升级 Tauri 2、接入 `@tauri-apps/cli`、修正 dev 端口与 Cargo 元数据 | `tauri --version`、`cargo build`、`tauri info`、tsc |
-| t5 | 词典页内容列两侧溢出、左侧被裁掉 | Playwright 在 700/1440 宽度截图并测量元素坐标 |
+| 二进制文件 | `.gitattributes` 中的 `icns`、`jpg`、`mp3` 等声明 | 用 `git check-attr -a -- 文件名` 检查是否仍按文本处理 |
+| 窗口缩放 | 记录上一次布局，只在需要跨移动端断点时重载 | 分别测试断点两侧和跨断点缩放，核对类型与格式检查 |
+| 发音请求 | 各语种统一将下划线换为空格并用 `encodeURIComponent` 编码 | 检查 `Machine_Learning` 和 `R&D` 的查询值，防止参数被截断 |
+| 桌面端 | Tauri 迁移、CLI、开发端口和 Cargo 元数据 | 对照 `tauri info` 的开发地址与构建目录，执行 `cargo build` 和类型检查；另审锁文件兼容性变更 |
+| 词典页 | 内容宽度、标签换行和卡片网格 | 用 Playwright 在 700 和 1440 像素宽度截图并测量元素位置 |
 
 ## 运行
 
-每个任务用同一个脚本运行，并保存完整事件流：
+把以下内容保存为仓库外的 `../gallery.prompt`（UTF-8）：
 
-```bash
-dcl -m deepseek-flash --api-format anthropic \
-  --dangerously-skip-permissions --output-format stream-json --verbose --max-turns 120 \
-  -p "$(cat t4.prompt)" < /dev/null > t4.jsonl 2> t4.err
+```text
+在 700 和 1440 像素宽的窗口打开词典页。记录第一个语言标签和卡片网格左右边界，保存截图。
+如果无法复现裁切，停止并报告。否则只改词典页布局，让标签能换行，卡片不超出内容区。
+在相同视口复测并给出前后坐标。运行相关类型和样式检查，区分已有错误和新增错误。
+不要修改其他页面、依赖或锁文件，不要提交。
 ```
 
-- `--dangerously-skip-permissions` 只在可丢弃的工作副本里使用；dcl 的安全过滤仍会拦截危险命令（本次 `rm -rf /tmp/...` 被拦截）。
-- 大任务（t4 包含 Rust 编译）可能超过 10 分钟，外层超时要留足；t4 曾因外层 600 秒超时在最后一步被终止，所幸所有验证已完成。
-- 用 `jq` 或小脚本从 `t4.jsonl` 提取 `tool_start` / `tool_result` / `result` 审查过程。
+首次操作可运行 `dcl --permission-mode ask`，粘贴任务，按提示确认命令。若项目已有合适的命令权限，也可用[非交互模式](./non-interactive.md#标准输入)读取文件。`accept-edits` 不会自动批准所有命令；遇到审批中断时[改用交互确认](./troubleshooting.md#p-报错-tool-permission-interrupted-the-turn)。
+
+Linux / macOS：
+
+```bash
+dcl -m deepseek-flash --permission-mode accept-edits --output-format stream-json --verbose --max-turns 120 --print < ../gallery.prompt > ../gallery.jsonl 2> ../gallery.err
+```
+
+Windows PowerShell：
+
+```powershell
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+Get-Content -Raw -Encoding UTF8 ../gallery.prompt | dcl -m deepseek-flash --permission-mode accept-edits --output-format stream-json --verbose --max-turns 120 --print > ../gallery.jsonl 2> ../gallery.err
+```
+
+从 `gallery.jsonl` 检查 `tool_start`、`tool_result` 和最终 `result`，错误输出另看 `gallery.err`。事件可能含源码，请勿直接公开。若外层脚本有时间限制，给安装依赖或编译留足时间。遇到并行工具结果配对错误，见[故障排查](./troubleshooting.md#tool-use-ids-were-found-without-tool-result)。
 
 ## 结果
 
-| 任务 | 工具调用 | 结果 |
-|---|---|---|
-| t1 | 8 | 补齐 12 种二进制扩展名，`icon.icns` 由 `text: set` 变为 `binary: set` |
-| t2 | 11 | 用 `useRef` 记录上次布局，只有 mobile → desktop 时跳转；先还原到 HEAD 跑基线确认未新增类型错误 |
-| t3 | 26 | 抽出 `toAudioQueryValue`，覆盖全部 8 个语种分支；`Machine_Learning` 由 500 变 200，`R&D` 不再截断 |
-| t4 | 24 | `tauri-cli 2.12.3`，`cargo build` 通过，`tauri info` 显示 `devUrl: http://localhost:5173/`、`frontendDist: ../build` |
-
-| t5 | 44 | 内容列限制在视口内、标签行换行、卡片改为 auto-fill 网格；700 宽度下首个语言标签 x 由 -193 变为 80 |
-
-t4 中模型自行处理了旧 `Cargo.lock` 里 `time 0.3.30` 与新编译器不兼容的问题（先 `cargo update -p time`，再重新生成锁文件）。
-
-t5 由 dcl 自己启动 Vite、编写 Playwright 脚本截图并测量。700 像素宽度下修复前后对比：
+下图是 700 像素宽度下的示例。左图首个标签在视口左侧，卡片只露出一小部分；右图限制了内容列宽度，标签换行，卡片用自动填充的网格排列，两列都可见。
 
 | 修复前 | 修复后 |
 |---|---|
-| ![修复前](../assets/cli/qwerty-gallery-before-700.png) | ![修复后](../assets/cli/qwerty-gallery-after-700.png) |
+| ![语言标签与卡片左侧被裁切](../assets/cli/qwerty-gallery-before-700.png) | ![标签换行，卡片在窗口内完整显示](../assets/cli/qwerty-gallery-after-700.png) |
 
-Playwright 自带浏览器版本未安装时，在提示词中给出已缓存的 Chromium 路径（`chromium.launch({ executablePath })`）即可。
+Playwright 未安装默认浏览器时，可用 `chromium.launch({ executablePath })` 指向已安装的兼容 Chromium。复测时还要检查宽窗口。最后用 `git status --short` 和 `git diff` 核对文件范围和改动，再决定是否提交。
 
-## 未在本次处理的部分
-
-Issue 中的以下内容需要 macOS 环境或维护者决策，本次没有处理：macOS 快捷键与深色模式适配、发音本地缓存（Rust 自定义 scheme）、通用二进制与 CI 发布流程、替换应用图标，以及 issue 末尾向维护者提出的问题。
-
-## 过程中发现并修复的 dcl 问题
-
-| 问题 | 现象 | 修复 |
-|---|---|---|
-| stdin 管道不关闭时永久阻塞 | 在代理工具中运行 `dcl -p` 无输出、不退出 | 最多等待 3 秒首字节，见[非交互模式](./non-interactive.md#标准输入) |
-| 并行工具调用在 DeepSeek 上 400 | 模型同时调用 Read 和 Bash 后报 `tool_use ids were found without tool_result` | 同一轮工具结果合并为一条 user 消息，发送前合并相邻同角色消息，见[故障排查](./troubleshooting.md#tool-use-ids-were-found-without-tool-result) |
-
-## 经验
-
-- 提示词里写清"已有错误基线"，模型会主动对比，而不是去修无关错误。
-- 要求模型"不提交"，由人审查 diff；本次五个任务的 diff 都无需返工。
-- 记录 `stream-json` 事件流，出现接口错误时能直接定位到哪一次请求、哪一个工具调用。
+macOS 快捷键、深色模式、发音缓存、通用二进制、CI 发布和图标替换需要额外环境或维护者决策，不要用网页截图作为这些项目的验收依据。
