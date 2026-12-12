@@ -72,6 +72,8 @@ function check(file, url, kind = '链接') {
     if (!repoOnly.has(file)) used.add(asset);
     return;
   }
+  // 仓库说明可以链接 LICENSE 等不属于站点的文件。
+  if (repoOnly.has(file) && !target.endsWith('.md') && files.includes(target)) return;
   const name = target.replace(/\.html$/, '.md');
   const page = [name, `${name}.md`, path.join(name, 'index.md')].find(f => pages.has(f));
   if (!page || kind === '图片' || (repoOnly.has(page) && !repoOnly.has(file))) {
