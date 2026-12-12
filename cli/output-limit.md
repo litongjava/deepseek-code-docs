@@ -1,30 +1,31 @@
 # 输出上限与自动续写
 
-模型每次回复的长度有上限（`max_tokens`）。回复达到上限时会被截断，比如模型正在用 `Write` 写一个大文件，写到一半就停了。dcl 会自动处理这种情况。
+`max_tokens` 限制模型一次回复最多输出多少 token，不是[上下文窗口](./context-and-cost.md)的大小。DeepSeek 等模型的思考也可能计入输出。达到上限时，dcl 会尝试续写。
 
 ## 默认上限
 
-| 模型 | 默认上限 |
+下表适用于 CLI 为临时连接等新建模型模板时的默认值，按模型 ID 判断，不是服务端上限。
+
+| 模型 ID（忽略大小写） | 模板上限 |
 |---|---|
-| DeepSeek 模型 | 32000 tokens |
-| Claude Opus 4.6 | 64000 tokens |
-| 其他 Claude 4.x、Claude 3.7 | 32000 tokens |
-| Claude 3.5、Claude 3 Sonnet | 8192 tokens |
-| Claude 3 Opus、Claude 3 Haiku | 4096 tokens |
-| 其他 OpenAI 兼容接口 | 8192 tokens |
+| 以 `deepseek` 开头 | 32000 tokens |
+| 含 `claude` 和 `opus-4-6` | 64000 tokens |
+| 含 `claude-3-opus` 或 `claude-3-haiku` | 4096 tokens |
+| 含 `claude-3-sonnet` 或含 `claude` 且有 `3-5-sonnet`、`3-5-haiku` 之一 | 8192 tokens |
+| 其他含 `claude` 的 ID | 32000 tokens |
+| 其他模型 | 8192 tokens |
 
-- **Claude 模型**：沿用 Claude Code 按模型给的默认值。
-- **DeepSeek**：思考内容也计入输出，所以默认值较大；DeepSeek API 本身接受更高的上限。
-- **其他兼容接口**：很多接口的上限低于 32000，传入更大的值会直接报错，所以保守地使用 8192。
+已保存的模型优先用自身 `max_tokens`。内置预设采用目录声明的输出上限时最多取 32000；缺少已保存值而能从目录补齐时也按此上限补值。手工指定的上限不受这个目录取值规则限制，但超过接口支持范围仍会报错。
 
-可以调整：
+只为这次启动覆盖当前模型，例如：
 
 ```bash
 dcl --max-tokens 64000
-dcl config set max_tokens 64000   # 保存到 CLI 提供商
 ```
 
-如果对话已经很长，"输入 + 输出上限"超过了模型的上下文窗口，dcl 会自动把这一次的输出上限缩小到剩余空间；剩余空间不足 4096 tokens 时，才提示你先用 `/compact` 压缩对话。
+要持久修改，`dcl config set max_tokens 64000` 只更新 `cli` 提供商下的**所有模型**，不是任意当前模型。其他连接请在[提供商面板](./providers.md#切换与管理提供商-provider-面板)确认模型时用 `Ctrl+O` 调整最大输出。
+
+普通请求的估算输入加输出上限超过已知窗口时，若还剩至少 4096 tokens，dcl 会把本次上限缩到剩余空间；不足时可能在发送前报错。先用 `/compact` 压缩对话，或降低输出预算。
 
 ## 被截断时会发生什么
 
@@ -44,4 +45,4 @@ dcl config set max_tokens 64000   # 保存到 CLI 提供商
 
    这时发送一条"继续"之类的消息，或者用更高的 `--max-tokens` 重新启动。
 
-续写的做法和 Claude Code 相同：最多 3 次，并要求模型直接从中断处继续，不道歉、不重复已经写过的内容。
+续写是额外的模型请求，可能增加用量。若是摘要本身被截断，处理方式不同，见[文字摘要与分段压缩](./context-and-cost.md#其他协议的超长上下文摘要)。
