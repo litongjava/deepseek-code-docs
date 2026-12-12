@@ -1,12 +1,14 @@
 # 非交互模式与自动化
 
-`-p`（`--print`）让 `dcl` 执行一轮完整的工具循环后退出，适合脚本、CI，或由其他编码代理调用。
+`-p`（`--print`）提交一次任务，处理完受管后台工作后退出，适合脚本和 CI。也可用 `dcl query "提示词"`。需要连续对话或让程序审批工具时，改用 [SDK 双向协议](./sdk.md)。
 
 ## 基本用法
 
 ```bash
-dcl -m deepseek-flash --api-format anthropic -p "总结 README 的安装步骤" < /dev/null
+dcl -p "总结 README 的安装步骤" < /dev/null
 ```
+
+先[配置默认模型](./first-run.md)。PowerShell 中直接运行 `dcl -p "总结 README 的安装步骤"`，不要使用 Bash 的 `< /dev/null`。
 
 常用参数：
 
@@ -14,11 +16,11 @@ dcl -m deepseek-flash --api-format anthropic -p "总结 README 的安装步骤" 
 |---|---|
 | `-C, --path <dir>` | 项目目录，默认当前目录 |
 | `--output-format text\|json\|stream-json` | 输出格式；`json` 输出单个 JSON 文档，`stream-json` 每行一个事件 |
-| `--verbose` | 输出更多事件（配合 `stream-json` 记录完整过程） |
+| `--verbose` | 增加诊断输出；不必打开它才能收到 `stream-json` 事件。要额外接收 `stream_event`，用 `--include-partial-messages` |
 | `--max-turns <n>` | 限制每次提交任务（含后台通知唤醒轮）的模型请求预算；默认不限，模型一直工作到完成任务 |
 | `--json-schema <schema>` | 要求最终回复是符合该 JSON Schema 的 JSON，结果在 `json` 输出的 `structured_output` 字段；见[结构化输出](./structured-output.md) |
 | `--permission-mode <mode>` | 权限模式，见[权限模式与工具审批](./permissions.md) |
-| `--allowed-tools <规则>` | 本次启动无需确认即可使用的工具 |
+| `--allowed-tools <规则>`、`--disallowed-tools <规则>` | 本次启动允许或拒绝匹配的工具，允许规则不能覆盖拒绝规则或计划模式 |
 | `--dangerously-skip-permissions` | 跳过交互式确认；显式 deny 规则仍生效。只在隔离环境中使用 |
 
 ## 标准输入
@@ -26,7 +28,7 @@ dcl -m deepseek-flash --api-format anthropic -p "总结 README 的安装步骤" 
 stdin 不是终端时，`dcl` 会读取 stdin 并追加到提示词之后：
 
 ```bash
-git diff | dcl -p "审查这段改动" 
+git diff | dcl -p "审查这段改动"
 ```
 
 如果父进程保持 stdin 管道打开却一直不写入（常见于代理工具、CI runner、IDE 任务），`dcl` 最多等待 **3 秒**首个字节，超时后在 stderr 输出
@@ -48,7 +50,9 @@ Warning: no stdin data received in 3s, proceeding without it; redirect stdin fro
 - 在 `--output-format json` 模式下，dcl 会暂存中间回合的结果并在最后一个唤醒轮结束后统一写出，确保 `stdout` 始终只包含**一个**可解析的 JSON 文档。
 - 指定 `--max-turns <n>` 时，预算覆盖同一次用户提交期间的全部模型请求（包括通知唤醒轮，即使未启用 `/goal`）；达到上限后不会再发出新的唤醒请求。
 
-## 中断与请求超时
+## 退出码、中断与请求超时
+
+脚本要同时检查进程和结果。`0` 表示命令成功，不保证模型请求的每个工具都执行成功。运行失败通常返回 `1`，命令行解析错误（例如未知输出格式）通常返回 `2`。Bash 看 `$?`，PowerShell 看 `$LASTEXITCODE`。参数解析失败可能没有 JSON；启动失败的 `result` 也可能只有 `is_error`、`error` 等少数字段，不能假设一定有会话 ID 或用量。
 
 用 `Ctrl+C` 可以取消正在执行的单次任务，包括代理正在启动或正在输出工具结果时。dcl 会先收尾，再以非零状态退出。
 
@@ -56,15 +60,15 @@ Warning: no stdin data received in 3s, proceeding without it; redirect stdin fro
 
 ## 权限
 
-非交互模式没有人可以回答审批请求。默认的 `ask` 模式下，如果模型调用了需要审批的工具（例如修改文件的 `Edit`、运行非只读命令的 `Bash`、访问新网站的 `WebFetch`），这次调用会被**拒绝**，模型收到
+普通新会话默认是 [auto](./auto-mode.md)，并非 `ask`。普通文件编辑和未命中危险规则的命令可以直接执行。单向 `-p` 没有审批端；例如显式选 `--permission-mode ask` 后，工具仍需审批又无人应答时，该调用会被**拒绝**，模型可能收到：
 
 ```
 Permission to use <tool> was not granted: no approval host is available in this session. Grant it with --allowed-tools or a permission mode.
 ```
 
-并继续完成本轮回答，退出码为 0。需要让工具真正执行时，用 `--allowed-tools <工具>` 单独放行，或选择合适的 `--permission-mode`。
+模型仍可能正常完成本轮，退出码为 0。检查 `result.permission_denials` 和工具结果；只为确实需要的操作设置允许规则，或用 `--permission-mode dont-ask` 拒绝仍需确认的操作。
 
-待办和任务列表这类只影响 dcl 自身状态的工具和 Claude Code 一样不需要审批，`-p` 模式下也会直接执行。
+待办和任务列表等只影响 dcl 自身状态的工具通常无需审批。
 
 ## 压缩会话
 
@@ -83,17 +87,22 @@ dcl -c -p "/compact 保留接口设计的讨论" < /dev/null
 ## 记录完整过程
 
 ```bash
-dcl -m deepseek-flash --api-format anthropic \
-  --output-format stream-json --verbose --max-turns 60 \
+dcl --output-format stream-json --verbose --max-turns 60 \
   -p "$(cat task.md)" < /dev/null > run.jsonl 2> run.err
+```
+
+PowerShell：
+
+```powershell
+Get-Content -Raw -Encoding utf8 task.md | dcl -p --output-format stream-json --verbose --max-turns 60 > run.jsonl 2> run.err
 ```
 
 `run.jsonl` 中常用事件：
 
 | `type` | 含义 |
 |---|---|
-| `tool_start` | 工具调用开始，含 `name` 和 `input` |
-| `tool_result` | 工具结果，含 `is_error` 和 `output` |
+| `tool_start` | 工具调用开始，含 `id`、`name` 和 `input` |
+| `tool_result` | 用 `id` 对应调用，含 `is_error` 和 `output` |
 | `error` | 请求或引擎错误 |
 | `request_attempt` | 模型请求尝试和重连通知，`outcome` 为 `retry_wait` 或 `post_content_retry` 时，表示仍在处理本轮 |
 | `result` | 最终结果，含 `is_error`、`result`、`session_id` 和用量 |
