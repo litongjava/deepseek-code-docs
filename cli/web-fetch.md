@@ -4,7 +4,7 @@
 
 ## 用 web-fetch 子代理读网页
 
-主会话默认不带 `WebFetch` 工具。需要读网页时，模型启动内置的 `web-fetch` 子代理，把完整网址和问题写进 `prompt`：
+主会话默认可直接使用 [`WebFetch`](#webfetch-工具)。需要阅读长网页而不把全文带入主会话时，可让 `Agent` 启动内置的 `web-fetch` 子代理，把完整网址和问题写进 `prompt`：
 
 ```json
 {
@@ -24,7 +24,7 @@
 
 `explore`、`plan` 和 `guide` 子代理仍然直接带有 `WebFetch`。
 
-如果希望主会话也直接使用 `WebFetch`，在 `/tools` 中打开它的“启用”。保持默认时，模型仍可用 `ToolLoad` 按需加载。把两个开关都关闭会彻底停用 `WebFetch`，`web-fetch` 子代理也就无法读取网页。
+在 [`/tools`](./tools.md#启用与按需加载) 中只关掉 `WebFetch` 的“启用”，模型仍可按需加载；两个开关都关闭则子代理也无法读取网页。
 
 ## WebFetch 工具
 

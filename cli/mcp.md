@@ -15,7 +15,7 @@ dcl mcp add filesystem npx -y @modelcontextprotocol/server-filesystem .
 远程服务：用 `--transport` 指定 `http`、`sse` 或 `ws`，名称后面是地址；`--header`（`-H`）添加请求头，可以重复。
 
 ```bash
-dcl mcp add --transport http docs https://mcp.example.com/mcp --header "Authorization: Bearer $TOKEN"
+dcl mcp add --transport http docs https://mcp.example.com/mcp --header "Accept-Language: zh-CN"
 dcl mcp add --transport sse legacy https://mcp.example.com/sse
 dcl mcp add --transport ws live wss://mcp.example.com/ws
 ```
@@ -57,7 +57,7 @@ dcl mcp add --transport ws live wss://mcp.example.com/ws
     "docs": {
       "type": "http",
       "url": "https://mcp.example.com/mcp",
-      "headers": { "Authorization": "Bearer xxx" }
+      "headers": { "Accept-Language": "zh-CN" }
     }
   }
 }
@@ -101,7 +101,7 @@ dcl mcp add --transport ws live wss://mcp.example.com/ws
 - `on-demand`：首条用户消息列出起初可加载的 MCP 工具，包含完整名称和简短说明。模型按目录中的完整名称调用 `ToolLoad`，例如 `{"names":["mcp__docs__lookup"]}`，下一次请求即可使用该工具。之后的可用项变化随最新用户消息提示。续接时按当前配置恢复成功的加载记录，见[工具目录与加载](./tools.md#工具目录与加载)。
 - `user-only`：服务保持连接，但它的工具不发给模型、不列出、也不能被搜索或调用；你仍然可以用 `/mcp__服务名__提示词名` 使用它的提示词。
 
-`ListMcpResources` 列出资源，`ReadMcpResource` 按 URI 读取资源。它们与 `McpInstall` 都在 `/tools` 的 **Built-in → MCP** 分组中，默认按需加载。加载资源工具并不会启用目标服务；该服务仍须在当前模式可用。
+`ListMcpResources` 用 `server_id` 列出指定服务的资源，`ReadMcpResource` 需要同一 `server_id` 和列表中的 `uri`。它们与 `McpInstall` 都在 `/tools` 的 **Built-in → MCP** 分组中，默认按需加载。加载资源工具并不会启用目标服务；该服务仍须在当前模式可用。
 
 状态保存在数据目录的 `config/mcp-states.json`，按服务 ID 记录；没有记录的服务是 `user`。设为 `off` 只会停用服务，不改动保存的状态，所以重新启用后会回到原来的状态。修改后不需要重启，模型在下一轮请求中使用新状态。
 
@@ -117,7 +117,9 @@ dcl mcp add --transport ws live wss://mcp.example.com/ws
 
 交互终端中，只有会话 worker 启动和管理 MCP 服务。安装或修改 MCP 服务、插件或技能后，可以继续使用当前会话，下一轮请求会看到更新。
 
-回合执行期间变更 MCP 状态、重连或切换插件时，终端会提示 `MCP is busy, try after this turn`，本次变更不会写入。请等回合结束后再操作。停用或重启 stdio 服务时会停止它的整个进程树；会话 worker 退出时也会清理其托管的服务。服务初始化失败时，错误信息附上该进程最近的标准错误输出（如有），可据此检查启动命令和依赖。若编辑后的服务配置无法解析，当前会话保留上一次成功加载的定义；修正配置后再发起下一轮请求。
+回合执行中也能打开 `/mcp`，使用 `list`、`state`、`enable`、`disable` 或 `reconnect`，包括修改状态。添加、删除、导入等操作请等本轮结束再输入；外部重启请求或插件变更遇到 `MCP is busy, try after this turn` 时，本次操作未执行。
+
+停用或重启 stdio 服务时会停止它的整个进程树；会话 Worker 退出时也会清理其托管的服务。初始化失败时，错误信息附上该进程最近的标准错误输出（如有）。若编辑后的服务配置无法解析，当前会话保留上一次成功加载的定义；修正配置后再发起下一轮请求。
 
 ## 服务的提示词
 

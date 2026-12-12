@@ -1,6 +1,6 @@
 # 联网搜索与深度研究
 
-模型用 `WebSearch` 搜索网页，用 `web-fetch` 子代理读取网页，子代理再调用 `WebFetch` 工具。`/deep-research` 在此基础上做多角度的联网研究，并核实结论。
+模型用 `WebSearch` 找网址，用 [WebFetch](./web-fetch.md) 直接读取网页，也能把长文交给 `web-fetch` 子代理。`/deep-research` 在此基础上做多角度的联网研究，并核实结论。
 
 ## 配置联网搜索
 
@@ -17,8 +17,7 @@
 也支持一行快捷命令：
 
 ```text
-/config search provider deepseek|openai|anthropic
-/config search api_key sk-...
+/config search provider deepseek
 /config search base_url https://api.deepseek.com/anthropic/v1
 /config search model deepseek-flash
 /config search clear
@@ -28,14 +27,15 @@
 
 ```bash
 dcl config set search.provider deepseek   # 可选：deepseek | openai | anthropic
-dcl config set search.api_key sk-...
 # 以下两项可选，DeepSeek 默认值如下
 dcl config set search.base_url https://api.deepseek.com/anthropic/v1
 dcl config set search.model deepseek-flash
 ```
 
 - 配置保存在[数据目录](./data-directory.md)的 `config/config.json` 中（`deepseek_search`），`dcl config show` 显示时密钥会被隐藏。未设置 `provider` 的旧配置按端点自动识别（`api.openai.com` → OpenAI、`api.anthropic.com` → Anthropic，其余保持 DeepSeek 路由），完全向后兼容。
-- 对话用的 API Key 不会被拿来代替独立搜索密钥。没有配置时，若保持默认且当前会话本身是 DeepSeek，会按规则提示或使用对应策略；否则 `WebSearch` 返回配置说明，模型会转告你，而不会假装搜索成功。
+- 搜索密钥建议在向导里隐藏输入。也支持 `/config search api_key` 或 `dcl config set search.api_key` 后跟值，但可能留在历史记录中。
+- 显式选择 DeepSeek 原生搜索，或自动策略识别为 DeepSeek（模型名含 `deepseek`、内置提供商为 DeepSeek 或端点主机为 `api.deepseek.com`）时，优先使用独立配置。若未选独立提供商、未填密钥且地址和模型都保持默认，则沿用当前对话的提供商和认证发起 DeepSeek 原生搜索。只填写部分独立配置并不会自动补用对话密钥。
+- 其他原生搜索策略使用当前提供商；`public` 使用公开搜索适配器，`disabled` 拒绝搜索。缺少认证或上游不支持时，请按返回的错误检查，空结果不是搜索成功的证据。
 - 每次搜索时实时读取配置，修改后不需要重启。搜索请求只包含查询词，不包含对话内容。
 - 不同提供商按各自原生搜索协议发送请求：DeepSeek 与 Anthropic 走 Messages API（`web_search_20250305`），OpenAI 走 Responses API（`web_search`）；兼容代理需要完整支持相应的原生搜索请求与结果。
 
@@ -49,7 +49,7 @@ Responses 搜索使用消息数组形式的 `input`，携带 `web_search` 工具
 
 ## WebSearch
 
-参数：`query`，可选 `allowed_domains`、`blocked_domains`。和 Claude Code 一样，用这两个列表只保留或排除某些网站的结果。终端里显示为：
+单个词组用 `query`，多个用 [`queries`](#多个搜索词组)。`allowed_domains` 只保留指定域名，`blocked_domains` 排除指定域名，均包含子域。终端里显示为：
 
 ```text
 ● Web Search("rust 2024 edition")
@@ -71,12 +71,12 @@ Responses 搜索使用消息数组形式的 `input`，携带 `web_search` 工具
 `/deep-research` 是内置的研究工作流，只在你明确调用时运行：
 
 1. 把问题拆成 3–6 个研究角度；
-2. 每个角度由子代理并行搜索、读取网页、摘录证据；
-3. 对每条结论，由多个子代理对照抓取到的原文投票核实，引用的原文必须能在来源中找到；
+2. 每个角度由子代理并行搜索，筛选最多 15 个来源，读取网页并摘录证据；
+3. 最多核实 25 条结论，每条由 3 个子代理对照原文投票，引用的原文必须能在来源中找到；
 4. 汇总成报告：摘要、每条发现的可信度和来源、注意事项、未解决的问题，以及来源数、重复 URL、失败的子任务等统计。
 
-- 研究子代理可以访问任何网页，不逐个询问（这是你明确发起的联网研究），deny 规则对它们仍然有效。
-- 需要先[配置联网搜索](#配置联网搜索)；没有配置时会在搜索阶段停止并说明原因。
+- 研究代理读取公网网页不逐个询问；显式拒绝、本地地址和[明文 HTTP 授权](./web-fetch.md#明文-http-的四档授权)仍适用。
+- 需要有可用的[联网搜索](#配置联网搜索)；搜索不可用时先检查当前策略和认证。
 - 核实投票基于抓取到的证据，不能保证结论绝对正确，报告里也会注明这一点。
 
 ## 多个搜索词组
