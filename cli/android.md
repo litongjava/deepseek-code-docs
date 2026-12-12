@@ -14,34 +14,39 @@ dcl 可以在 Android 手机和平板上运行。配合 Termux，模型能使用
    pkg install git python
    ```
 
-3. 从源码交叉编译 Android 版 dcl，或把编译好的文件放到 Termux 主目录，然后加上执行权限：
+3. 将与设备架构匹配的 Android 版 `dcl` 放到 Termux 主目录。不要直接运行普通 Linux 可执行文件或从 APK 中提取原生库。没有现成文件时先按下节编译。回到 Termux 执行：
 
    ```bash
-   chmod +x ~/dcl
+   cd
+   chmod +x ./dcl
+   ./dcl --version
    ```
 
 ## 交叉编译
 
-在 Linux 电脑上安装 Android NDK 和 Rust 目标：
+以下示例在 Linux x86_64 电脑上为 arm64 设备构建，使用 API 28 的编译器，目标设备需 Android 9 或更高版本。安装 Rust 和 Android NDK，将 `NDK_HOME` 设为 NDK 安装目录。在应用源码仓库根目录执行：
 
 ```bash
 rustup target add aarch64-linux-android
-export NDK=<NDK 目录>/toolchains/llvm/prebuilt/linux-x86_64/bin
-export CC_aarch64_linux_android=$NDK/aarch64-linux-android28-clang
-export CXX_aarch64_linux_android=$NDK/aarch64-linux-android28-clang++
-export AR_aarch64_linux_android=$NDK/llvm-ar
-export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$NDK/aarch64-linux-android28-clang
-cargo build --release -p deepseek-code-cli --target aarch64-linux-android
+bin="${NDK_HOME:?请先设置 NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin"
+export CC_aarch64_linux_android="$bin/aarch64-linux-android28-clang"
+export CXX_aarch64_linux_android="$bin/aarch64-linux-android28-clang++"
+export AR_aarch64_linux_android="$bin/llvm-ar"
+export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CC_aarch64_linux_android"
+cargo build --locked --release -p deepseek-code-cli --bin dcl --target aarch64-linux-android
 ```
+
+默认产物是 `target/aarch64-linux-android/release/dcl`。只需将这个可执行文件传到手机，不用安装桌面应用或准备 APK 的 PRoot 组件。
 
 ## 使用
 
-和其他平台一样配置模型后运行：
+按[提供商配置](./providers.md)设置模型后运行：
 
 ```bash
-~/dcl
+cd
+./dcl
 ```
 
-模型可以读写文件、运行命令和使用长期记忆。命令在 Termux 的 shell 中运行，用 `pkg install` 装好的工具模型都能调用。
+模型可以在 Termux 权限范围内读写文件、运行命令和使用长期记忆。模型命令默认使用内置 `brush`，不一定与交互终端的 Shell 相同。找不到 `pkg install` 安装的工具时，检查当前执行环境的 `PATH`。Termux 与 Android 应用不共享私有数据和软件环境。
 
-录音、键鼠控制和工作流脚本依赖桌面环境或暂未提供的组件，在 Android 上调用时会给出提示。
+Android 版 dcl 不支持麦克风录音和工作流脚本；转写可改用已有音频文件。桌面键鼠控制不能用于操作手机界面。

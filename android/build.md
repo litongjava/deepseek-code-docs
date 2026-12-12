@@ -4,25 +4,34 @@
 
 ## 准备电脑
 
-准备 Node.js 22 或更新版本、Rust、JDK 17 或 21、Android SDK Platform 36、build-tools 和 NDK r27。设置 `JAVA_HOME`、`ANDROID_HOME`、`NDK_HOME`，并把 SDK 的 `platform-tools` 加入 PATH，以便使用 `adb`。
+准备 Node.js 22、Rust、JDK 17 或 21、Android SDK Platform 36、build-tools 和 NDK r27。设置 `JAVA_HOME`、`ANDROID_HOME`、`NDK_HOME`，并把 SDK 的 `platform-tools` 加入 PATH，以便使用 `adb`。工程的最低系统版本是 Android 7.0（API 24），编译和目标 API 均为 36。需要内置 Ubuntu 环境时选 `arm64-v8a` 或 `x86_64` 设备。
 
-PRoot 准备脚本使用 Linux 的 `ar`，并下载 Linux x86_64 的 `patchelf`。下面的完整流程适用于 Linux x86_64；Windows 使用 WSL 准备组件。macOS 不直接运行这个 Linux 脚本，可先在 Linux x86_64 环境准备组件，再使用配置好的 Android 构建工具链。
+PRoot 准备脚本需要 Bash、`curl`、`sha256sum`、`ar`、`tar` 和相应解压工具，会下载 Linux x86_64 的 `patchelf`。下面的完整流程适用于 Linux x86_64；Windows 使用 WSL 准备组件。macOS 可先在 Linux x86_64 环境准备组件，把下文的 `jniLibs/` 和 `assets/licenses/` 复制到相同位置，再使用配置好的 Android 构建工具链。
+
+## 构建调试包
+
+Android 工程已在仓库中，不必重新初始化。先在应用仓库根目录安装依赖、准备两种架构的原生组件：
 
 ```bash
 npm ci
-rustup target add aarch64-linux-android
 npm run android:proot
+```
+
+脚本默认在 `target/android-proot/` 缓存和校验下载，按 SHA-256 验证后提取 PRoot、loader、talloc 和 android-shmem，调整库名和搜索路径。检查 `src-tauri/gen/android/app/src/main/` 下的 `jniLibs/arm64-v8a/`、`jniLibs/x86_64/` 和 `assets/licenses/`。校验失败时检查下载和网络，不要跳过校验。Ubuntu 根文件系统在手机首次启动时另行下载。
+
+**arm64 真机**：
+
+```bash
+rustup target add aarch64-linux-android
 npx tauri android build --apk --debug --target aarch64
 ```
 
-这里构建的是 arm64 真机调试包。x86_64 模拟器使用：
+**x86_64 模拟器**：
 
 ```bash
 rustup target add x86_64-linux-android
 npx tauri android build --apk --debug --target x86_64
 ```
-
-Android 工程已经包含在仓库中。PRoot 准备脚本按固定 SHA-256 校验组件，生成 arm64-v8a 和 x86_64 两套原生文件，并收集许可证文本。
 
 ## Windows 与 WSL
 
@@ -35,29 +44,31 @@ wsl bash scripts/fetch-android-proot.sh
 再在已配置 Windows SDK、NDK、JDK 和 Node.js 的 PowerShell 中执行：
 
 ```powershell
-npm ci
+npm.cmd ci
 rustup target add aarch64-linux-android
-npx tauri android build --apk --debug --target aarch64
+npx.cmd tauri android build --apk --debug --target aarch64
 ```
 
-有多个 WSL 发行版时，用 `wsl -d <发行版> bash scripts/fetch-android-proot.sh` 指定。Git Bash 不能代替 Linux 组件准备环境。Windows 打包需要创建符号链接的权限，可启用 Windows 开发者模式。
+有多个 WSL 发行版时，用 `wsl -d <发行版> bash scripts/fetch-android-proot.sh` 指定。Git Bash 不能代替 Linux 组件准备环境。遇到 `pipefail` 后多出回车时，检查脚本和 `gradlew` 的换行是否为 LF。Rust 编译完成后若报 `Creation symbolic link is not allowed`，请启用 Windows 开发者模式或在有创建符号链接权限的环境中重新打包。
 
 ## 发布包与签名
 
-Linux x86_64 中可使用完整构建命令：
+Linux x86_64 上安装前端依赖后，可运行不限定目标的构建脚本。它先准备 PRoot，再执行 `tauri android build --apk`。Gradle 的默认目标包括四种架构；只装了一个 Rust 目标时，建议改用下方的单目标命令。
 
 ```bash
+rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
 npm run build:android
 ```
 
-只构建 arm64 发布包：
+只构建 arm64 发布包（Windows 按上节准备组件，在 `npx.cmd` 命令中去掉 `--debug`）：
 
 ```bash
+rustup target add aarch64-linux-android
 npm run android:proot
 npx tauri android build --apk --target aarch64
 ```
 
-以构建输出报告的 APK 位置为准。通常产物位于 `src-tauri/gen/android/app/build/outputs/apk/`，按架构和 debug/release 分目录保存。调试包已带调试签名；未签名发布包需使用自己的发布密钥签名。将 Android build-tools 加入 PATH 后执行：
+以构建输出报告的 APK 位置为准。通常产物位于 `src-tauri/gen/android/app/build/outputs/apk/`，按 `universal` 或架构、`debug` 或 `release` 分目录保存。调试包已带调试签名；未签名发布包需使用自己的发布密钥签名。将 Android build-tools 加入 PATH，在产物目录执行：
 
 ```bash
 zipalign -f -p 4 app-release-unsigned.apk aligned.apk
@@ -88,7 +99,7 @@ adb shell run-as com.deepseek.code ls resources/linux/rootfs/.deepseek-ready
 adb logcat -d -s RustStdoutStderr Tauri/Console
 ```
 
-就绪标记在下载、校验、解包和基础配置全部完成后才写入。未找到时检查网络及 `LinuxEnv` 日志，再重新打开应用。需要保存完整日志时：
+就绪标记在下载、校验、解包和基础配置全部完成后才写入。检查 `LinuxEnv` 日志：`PRoot is not bundled in this build` 时核对设备架构和 APK 中的原生库，重新准备组件并打包；`Install failed` 时按具体错误检查网络、校验和存储空间，再重新打开应用。需要保存完整日志时：
 
 ```bash
 adb logcat -d > android-logcat.txt
@@ -96,6 +107,4 @@ adb shell getprop ro.product.cpu.abi
 adb shell getconf PAGESIZE
 ```
 
-## 验证范围
-
-已有开发记录覆盖 Android x86_64 模拟器的调试版本机流程，以及 arm64 真机上的本机问答、Ubuntu 命令、交互终端和远程模式。发布签名、不同页大小设备和公网 HTTPS 连接仍应分别验收。文档站构建成功只证明页面可生成，不代表 APK 或真机测试通过。
+日志可能含私人信息，分享前先脱敏。分别在目标设备上验证签名和更新安装、[Ubuntu 终端](./usage.md#打开-ubuntu-终端)、本机问答与 HTTPS 登录；模拟器上的调试包不能代替发布包验收。
