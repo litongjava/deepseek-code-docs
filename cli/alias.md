@@ -81,9 +81,9 @@ description: Pull the three deepseek-code repositories
 disable-model-invocation: true
 ---
 Pull these repositories:
-- D:\code\project\project-harven\deepseek-code-docs
-- D:\code\project\project-harven\deepseek-code-java-sdk
-- D:\code\project\project-harven\deepseek-code
+- D:\projects\deepseek-code-docs
+- D:\projects\deepseek-code-java-sdk
+- D:\projects\deepseek-code
 ```
 
 也可以直接编辑或新建这些文件。dcl 以最近的含 `.git` 的目录作为项目，在子目录里启动也能用；没有 `.git` 时，以启动目录为项目。手写目录还没有 `.workspace` 时，第一个加载它的项目会写入自己的根路径。同名的另一个项目使用 `<项目目录名>-2`，后续重名依次编号。内置命令及其别名（如 `help`、`new`）是保留名，手写文件使用这些名字会在 `/alias` 列表中显示为无效。

@@ -474,7 +474,7 @@ pub fn experience_for_session(
 ### 10.5 命令
 
 ```powershell
-cd D:\code\project\project-harven\deepseek-code
+cd D:\projects\deepseek-code
 cargo fmt -p deepseek-code-core
 cargo test --locked -p deepseek-code-core --lib -- experience prompt
 cargo test --locked -p deepseek-code-cli --test experience

@@ -140,7 +140,7 @@ git switch -c mac-dev
 ```powershell
 $operation = @{
   action = 'execute'
-  command = 'cd /Users/dev/code/my-app && git status --short && git pull --ff-only origin mac-dev && git rev-parse HEAD && xcodebuild -version'
+  command = 'cd "$HOME/code/my-app" && git status --short && git pull --ff-only origin mac-dev && git rev-parse HEAD && xcodebuild -version'
 }
 [IO.File]::WriteAllText((Join-Path $remoteDir 'inspect.json'), ($operation | ConvertTo-Json), $utf8)
 dcl ssh "$remoteDir/mac.json" "$remoteDir/inspect.json" --yes
@@ -157,7 +157,7 @@ dcl ssh "$remoteDir/mac.json" "$remoteDir/inspect.json" --yes
 ```powershell
 $operation = @{
   action = 'execute'
-  command = 'export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.cargo/bin:$PATH"; cd /Users/dev/code/my-app && npm ci && npm run tauri -- build'
+  command = 'export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.cargo/bin:$PATH"; cd "$HOME/code/my-app" && npm ci && npm run tauri -- build'
 }
 [IO.File]::WriteAllText((Join-Path $remoteDir 'build.json'), ($operation | ConvertTo-Json), $utf8)
 $result = dcl ssh "$remoteDir/mac.json" "$remoteDir/build.json" --yes | ConvertFrom-Json
@@ -175,8 +175,8 @@ if ($result.exit_code -ne 0) { throw "Mac build failed: $($result.exit_code)" }
 先执行 `xcodebuild -list -project MyApp.xcodeproj` 确认 Scheme，再执行：
 
 ```bash
-cd /Users/dev/code/my-app
-xcodebuild -project MyApp.xcodeproj -scheme MyApp -configuration Debug -destination 'platform=macOS' -derivedDataPath /Users/dev/build/my-app build
+cd "$HOME/code/my-app"
+xcodebuild -project MyApp.xcodeproj -scheme MyApp -configuration Debug -destination 'platform=macOS' -derivedDataPath "$HOME/build/my-app" build
 ```
 
 将上述命令填入 `execute.command` 即可。如果项目使用 workspace，改用 `-workspace MyApp.xcworkspace`。测试命令应选择项目配置的测试 Scheme 和目标；构建成功不等于测试通过或 GUI 正常。
@@ -186,16 +186,17 @@ xcodebuild -project MyApp.xcodeproj -scheme MyApp -configuration Debug -destinat
 `upload`、`download` 只支持单个文件，不会递归传输目录。`.app` 是目录，先在 Mac 打包为 ZIP：
 
 ```bash
-ditto -c -k --sequesterRsrc --keepParent /Users/dev/build/MyApp.app /Users/dev/build/MyApp.zip
+ditto -c -k --sequesterRsrc --keepParent "$HOME/build/my-app/Build/Products/Debug/MyApp.app" "$HOME/build/MyApp.zip"
+echo "$HOME/build/MyApp.zip"
 ```
 
-通过 `execute` 执行后，在 Windows 下载：
+通过 `execute` 执行后，在 Windows 下载。将示例中的 `/path/to/build/MyApp.zip` 替换为上一步输出的 Mac 绝对路径：
 
 ```powershell
 New-Item -ItemType Directory -Force 'D:/artifacts/mac' | Out-Null
 $operation = @{
   action = 'download'
-  remote = '/Users/dev/build/MyApp.zip'
+  remote = '/path/to/build/MyApp.zip'
   local = 'D:/artifacts/mac/MyApp-build-001.zip'
 }
 [IO.File]::WriteAllText((Join-Path $remoteDir 'download.json'), ($operation | ConvertTo-Json), $utf8)
@@ -205,15 +206,15 @@ if ($result.exit_code -ne 0) { throw $result.stderr }
 
 本地目标的父目录必须已存在，目标文件必须不存在；每次使用新的构建编号。上传可能覆盖同名远端文件，执行前确认目标。
 
-当前 SCP 操作的远端路径必须是绝对路径，且只能含英文字母、数字、`/._-`，不能有空格或中文。可先将产物复制到 `/Users/dev/build/` 下的简单文件名，再下载。此限制针对上传、下载的 `remote` 字段；`execute.command` 是 shell 命令，要自行正确引用路径。
+当前 SCP 操作的远端路径必须是绝对路径，且只能含英文字母、数字、`/._-`，不能有空格或中文。可先将产物复制到符合要求的路径，再下载。此限制针对上传、下载的 `remote` 字段；`execute.command` 是 shell 命令，要自行正确引用路径。
 
 ## 6. 在 Windows 对话中让模型完成迭代
 
 启动 Windows dcl 后，可以这样说明任务：
 
 ```text
-修改当前项目的 macOS 兼容性问题。连接配置在 C:/Users/Alice/.dcl-mac-dev/mac.json。
-先审查当前改动；使用独立分支提交并推送，再通过 dcl ssh 同步到 /Users/dev/code/my-app。
+修改当前项目的 macOS 兼容性问题。连接配置在 Windows 用户目录下的 .dcl-mac-dev/mac.json。
+先审查当前改动；使用独立分支提交并推送，再通过 dcl ssh 同步到 Mac 上的 ~/code/my-app。
 每次远程操作先说明操作 JSON 的内容，构建后检查 JSON exit_code、远端提交号和实际产物。
 失败时读取日志修复，不覆盖远端未提交文件，不自动发布或上传签名产物。
 ```
@@ -238,7 +239,7 @@ cargo build --locked --release -p deepseek-code-cli
 将生成的 dcl 加入 Mac 的 PATH，并按[模型配置](./providers.md)配置 Mac 端模型后：
 
 ```bash
-cd /Users/dev/code/my-app
+cd "$HOME/code/my-app"
 dcl
 ```
 
@@ -277,7 +278,7 @@ Mac 会主动连接服务端，通常无需向 Windows 开放 Mac 的入站 HTTP
 先确认 Mac 的 dcl、模型配置、项目目录和构建环境可正常工作。以下命令在 **Mac 的 zsh/bash** 中执行，不是在 Windows PowerShell 中：
 
 ```bash
-cd /Users/dev/code/my-app
+cd "$HOME/code/my-app"
 export CLAUDE_BRIDGE_BASE_URL='https://rc-api.example.com'
 export CLAUDE_BRIDGE_WEB_URL='https://rc.example.com'
 # 从交互输入读取 token，不把真实 token 写进 shell 历史。
@@ -314,7 +315,7 @@ Remote Control active: https://rc.example.com/code/<session-id>
 
 ```text
 请执行 pwd、sw_vers、uname -m、git rev-parse HEAD。
-只报告实际输出，不修改文件。确认当前是在 Mac 的 /Users/dev/code/my-app 中执行。
+只报告实际输出，不修改文件。确认当前是在 Mac 的 ~/code/my-app 中执行。
 ```
 
 检查回复中的工作目录、macOS 版本、架构和提交号。这一步通过后，再让它修改代码或构建：
