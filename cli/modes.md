@@ -16,9 +16,9 @@ Mode 用于按工作场景组合不同的**内置工具**、**MCP 服务**与 **
 
 - 首次使用或未做任何自定义时，默认激活内置模式 `code`（`Code`）。
 - `code` 模式默认沿用全局已启用的 MCP 服务和 Skill 状态（未安装 MCP 时显示 `0/0 MCPs`，Skill 只统计默认或手动开启的数量，例如 `5/39 skills`）。
-- `code` 是内置默认模式，不可删除，但可以在面板中修改其名称、描述或自定义其启用的工具、MCP 与 Skill 列表。
-- 模式配置与各工程的激活记录持久化保存在[数据目录](./data-directory.md)下的 `config/modes.json`（`workspace_modes` 按规范化后的工程目录路径独立记忆，每个工程互不干扰；未单独设置过的工程默认使用 `code`）。
-- **不同 mode 之间的工具启停完全隔离**：在会话内通过 `/mcp`、`/tools`、`/skills` 禁用或启用某个 MCP 服务或 Skill 时，只修改当前 mode 的配置。当前 mode 有自己的工具列表时（如 `bash`、`pi`），在 `/tools` 里按 `Space` 也只把内置工具加入或移出这个列表，不改全局工具设置；跟随全局的 mode 仍修改全局设置并同步启停当前会话的 MCP 进程，不会改写全局 `mcp-servers.json` 或影响其他 mode（例如在 `code` 模式下禁用 `mobile-mcp`，另一个工程进入 `android` 模式后 `mobile-mcp` 仍保持启用并自动启动）。
+- 在面板中可以修改名称、描述和启用列表。[数据目录](./data-directory.md)中的 `config/modes.json` 保存模式定义和各工程的选择。`workspace_modes` 按规范化的工程路径记住**选哪个模式**；模式定义本身由使用它的工程共享。
+- 在 `/mcp`、`/tools`、`/skills` 切换 MCP 或技能时，只改当前模式。当前会话相应启停 MCP 进程，不改全局 `mcp-servers.json`。
+- **内置工具要看模式是否跟随全局**。在 `/tools` 按空格，`bash`、`pi` 等有独立列表的模式只改自己的列表；跟随全局时改的是全局设置，其他跟随全局的模式也会受影响。要单独配置，请在模式编辑页的 **Tools** 中勾选。
 
 ## 打开 `/mode` 交互面板
 

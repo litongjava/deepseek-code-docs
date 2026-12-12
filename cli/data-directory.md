@@ -1,6 +1,6 @@
 # 数据目录
 
-dcl 把会话、配置、计划、托管安装的语言服务器等数据保存在一个**数据目录**里，默认是 `~/.deepseek-code`，与 Desktop 共用。
+dcl 把会话、配置、计划和托管安装的语言服务器等保存在**数据目录**里。运行 `dcl --info` 看 `Data:`，或在会话中看 `/status` 的 `Data directory`。本机 Desktop 要指向相同目录才能共享这些数据；服务器账号有各自的目录。
 
 ## 位置和覆盖方式
 
@@ -8,9 +8,9 @@ dcl 把会话、配置、计划、托管安装的语言服务器等数据保存�
 
 1. `--data-dir <目录>`：只对本次启动生效。
 2. 环境变量 `DEEPSEEK_CODE_DATA_DIR`。
-3. `~/.deepseek-code`。
+3. 用户主目录中的 `.deepseek-code`，Linux 和 macOS 为 `~/.deepseek-code`，Windows PowerShell 为 `$HOME\.deepseek-code`。
 
-`/status` 的 `Data directory` 一行显示当前实际使用的目录。
+相对数据路径以启动时的目录为基准，不随 `-C` 改变。`--info` 在切换项目之前返回，所以它的 `Project:` 显示启动目录。
 
 ## 同时运行多个实例
 
@@ -35,15 +35,18 @@ Linux 上可以显式开启[本地协调](./local-coordination.md)，再用 `dcl
 
 | 路径 | 内容 |
 |---|---|
-| `global.db` | 全局目录（SQLite，当前架构版本 v18），保存会话清单、项目及共享设置；所有表名统一带 `deepseek_code_` 前缀，由 `global_schema.sql` 统一建表；`-wal`、`-shm`、`-journal` 是配套文件，移动或备份时必须一起保留 |
+| `global.db` | SQLite 全局库，保存会话清单、项目及共享设置；保留同名的 `-wal`、`-shm` 和 `-journal` 配套文件 |
 | `layout.json` | 布局版本和迁移状态；不要编辑或删除 |
 | `README.md` | 首次初始化时生成的说明文件 |
 | `AGENTS.md`、`CLAUDE.md` | 用户级全局指令，见 [`#` 写入项目说明](./memory-notes.md) |
 | `skills/` | 个人技能；随附技能在 `skills/bundled/`，启停状态在 `config/skill-states.json` |
 | `alias/<项目目录名>/<名字>.md` | 项目的[提示词别名](./alias.md)，用 `/alias` 管理 |
 | `mcp-servers.json`、`mcp-servers.lock` | 应用级 MCP 配置和锁，见 [MCP](./mcp.md) |
-| `config/` | 供应商和用户配置：`config.json`、`settings.json`、`providers.json`、`keybindings.json`、`tips.json`、`customization.json`、`skill-states.json`、`mcp-states.json`、`agent-models.json`、`remote-control.json`、`github-token.json`、`startup-prompts.json`、`cli.json`、`statusline.json`、`composio_config.json`、`orchestrator.toml`、`anthropic-oauth.dat`/`.lock`、`scroll-speed`，以及 `backups/` |
-| `data/sessions/<storage_key>/session.db` | 每个会话独立的 SQLite 数据库（当前架构版本 v17），保存消息、工具调用和请求历史；所有表名统一带 `deepseek_code_` 前缀，由 `session_schema.sql` 统一建表；`deepseek_code_tool_calls` 通过 `request_id` / `provider_call_id` 关联 `deepseek_code_model_requests`，请求轨迹按单次请求拆行存入 `deepseek_code_message_trajectory_requests`，支持按步精确重放每轮思考与工具调用，并去重恢复工具图片输出 |
+| `mcp/server/` | [远程 MCP](../desktop/guide/remote-mcp.md) 的客户端、设置与授权，不是本机接入的 MCP 列表 |
+| `accounts/` | 多用户服务器的账号库 `users.db` 和各账号的数据根目录，见[账号](../desktop/guide/accounts.md) |
+| `config/` | `config.json` 保存提供商和模型，`settings.json` 保存[用户设置](./settings.md)，`cli.json` 保存 CLI 偏好，`modes.json` 保存[模式](./modes.md)，`backups/` 保存配置备份 |
+| `config/` 下的功能文件 | `providers.json`、`keybindings.json`、`tips.json`、`customization.json`、`skill-states.json`、`mcp-states.json`、`agent-models.json`、`remote-control.json`、`github-token.json`、`startup-prompts.json`、`statusline.json`、`composio_config.json`、`orchestrator.toml`、`anthropic-oauth.dat`、`anthropic-oauth.lock`、`scroll-speed` 等 |
+| `data/sessions/<storage_key>/session.db` | 每个会话独立的 SQLite 库，保存消息、工具调用和请求历史。目录名不一定是会话 ID；用 ID [导出](#导出一个会话)即可 |
 | `knowledge/favorites/<标题>.md` | 在终端输入 `/favorite` 收藏的助手回复，每条一个 Markdown 文件；不在 `data/knowledge/` 中 |
 | `data/global-blobs/` | 共享附件和导出正文 |
 | `data/session-tasks/` | 旧版 `tasks/` 的会话任务数据库迁到这里；`projects/` 保存项目任务数据库 |
@@ -54,27 +57,24 @@ Linux 上可以显式开启[本地协调](./local-coordination.md)，再用 `dcl
 | `data/memory.sqlite3`、`data/memory/` | 本地记忆归档和 Markdown 记忆文件 |
 | `data/teams/`、`data/agent-memory/`、`data/agent-messages.sqlite3`、`data/team-server.sqlite3` | 团队和代理消息数据 |
 | `data/schedules.sqlite3`、`data/knowledge/`、`data/costs/`、`data/analytics/`、`data/uploads/`、`data/app-studio/` | 定时任务、知识库、成本、分析、上传和 App Studio 数据 |
+| `data/composio_sessions.json` | Composio 会话，不是连接配置 `config/composio_config.json` |
 | `data/backups/` | 导入或恢复前的备份 |
 | `data/legacy/` | 旧版 `conversations/` 和 `claude-desktop.json` 的迁移目标 |
 | `state/` | 启动、暂存、在线状态、Worker（`state/workers/`，见[会话 Worker 与进程模型](./session-worker-and-processes.md)）、回合完成、Shell 工作目录、会话环境、运行辅助目录（`hook-once/`、`plugin-runs/`、`skill-runs/`）和各类锁；`state/locks/session/` 是会话存储的锁与初始化标记，`state/presence/` 供[会话消息](./session-messages.md)判断会话是否在线 |
+| `state/http-grants.db` | 用户已保存的[明文 HTTP 授权](./web-fetch.md#明文-http-的四档授权)；用 `dcl config http-grants list` 查看 |
+| `state/server-token`、`state/dev-bridge-key` | 服务器令牌和开发调试密钥，不要分享 |
 | `tasks/` | 可恢复任务：`background/`、`shell/`、`detached-shells/`、`checkpoints/`、`plans/`、`turn-context/`、`design-plans/`、`super-agent/`、`toolscript-jobs/`、`workflows/`、`workplans/`、`wakeups/` |
-| `cache/` | 可重建缓存：环境、MCP 工具快照、工具输出、Git 状态、文件状态、压缩、截图、更新和 `plugins/` 插件缓存 |
+| `cache/` | `environment/`、`mcp-tool-snapshots/`、`tool-outputs/`、`tool-output-metadata/`、`git-status/`、`file-state/`、`compactions/`、`screenshots/`、`updates/`、`plugins/` 等；历史里引用的截图和工具输出不一定能重新生成 |
 | `diagnostics/` | `request-records/<会话ID>/`、`logs/`、`debug/`、`design-conversions/`、`hook-transcripts/` |
 | `resources/lsp/`、`resources/linux/rootfs/` | `/lsp install` 托管安装的语言服务器（见[语言服务器](./lsp.md)），以及 Android 应用的 Ubuntu 根文件系统 |
 
-`config/config.json` 保存提供商和模型；首次启动时粘贴的 API Key 也存在这里，文件只有你自己可读。`config/settings.json` 可以配置 hooks（会执行命令），所以模型修改数据目录里的文件时，总是需要你确认（`data/workspaces/` 子目录除外）。
-
-开启[请求记录](./request-recording.md)后，原始模型请求与响应保存在 `diagnostics/request-records/<会话ID>/`。正文不脱敏；超过 14 天未修改、且没有正在写入记录的会话目录会在后续写入时自动清理。备份或分享数据目录时，请同时检查这些文件。
+首次启动时粘贴的 Key 会以明文保存在 `config/config.json`。请限制目录权限，不要把数据目录提交到项目。`config/settings.json` 中的 Hook 能执行命令，恢复别人提供的备份前先核对内容。不要把[受保护路径](./sandbox.md#受保护文件夹)当作所有权限模式下的确认保证。原始[请求记录](./request-recording.md#自动清理)也不脱敏。
 
 ## 数据库表结构与自动升级
 
-所有 SQLite 数据库（核心分片库与外围独立库）的表名均统一使用 `deepseek_code_` 前缀，并按库收口为统一建表入口：
+`global.db` 当前为 **v22**，各会话的 `session.db` 为 **v17**。这两个版本号和目录布局版本相互独立。程序打开支持的旧分库时会自动升级，不要手工改版本号。全局库 v18 以前、会话库 v17 以前的旧表会迁到 `deepseek_code_` 前缀；记忆、明文授权、任务、定时任务、代理消息和团队服务等独立库在各自打开时迁移。
 
-| 数据库 | 当前版本 | 统一建表入口 | 主要变更与核心表 |
-|---|---|---|---|
-| `global.db` | v18 | `crates/core/src/db/session_store/global_schema.sql` | 共 72 张 `deepseek_code_*` 表（如 `deepseek_code_conversations`、`deepseek_code_projects`、`deepseek_code_session_inbox`、`deepseek_code_sa_tasks` 等）；旧版 v17 及更早库打开时自动将表重命名为 `deepseek_code_*` |
-| `data/sessions/<storage_key>/session.db` | v17 | `crates/core/src/db/session_store/session_schema.sql` | 共 39 张 `deepseek_code_*` 表（如 `deepseek_code_messages`、`deepseek_code_model_requests`、`deepseek_code_tool_calls`、`deepseek_code_request_blobs`、`deepseek_code_message_trajectory_requests` 等）；旧版 v16 及更早库打开时自动重命名并迁移轨迹数据 |
-| 外围独立库（`memory.sqlite3`、`http-grants.db`、`session-tasks/`、`schedules.sqlite3`、`agent-messages.sqlite3`、`team-server.sqlite3` 等） | — | `crates/core/src/db/peripheral_schemas.rs` | 打开时自动将旧无前缀表重命名为 `deepseek_code_*` 并执行幂等建表 |
+只读检查时，在全局库中查 `deepseek_code_conversations`、`deepseek_code_projects`，在会话库中查 `deepseek_code_messages`。`deepseek_code_tool_calls` 通过 `request_id` 和 `provider_call_id` 关联请求和对应的工具调用。回放按请求恢复思考与工具调用，避免重复显示工具返回的图片。
 
 ### 请求轨迹表拆分（`deepseek_code_message_trajectory_requests`）
 
@@ -87,7 +87,7 @@ v17 起不再使用按消息整行存储大 JSON 数组的旧 `message_trajector
 
 ## 布局迁移
 
-当前布局版本是 2。第一次用新版本打开旧目录时，dcl 会自动迁移：生成 `layout.json` 和 `README.md`，把旧根目录条目移动到 `config/`、`data/`、`state/`、`tasks/`、`cache/`、`diagnostics/` 和 `resources/`。迁移期间 `layout.json` 的 `state` 是 `migrating`，完成后是 `ready` 并写入 `migrated_at`。
+当前布局版本是 2。**升级前先停用所有共用实例，备份整个目录**。首次打开旧目录时，dcl 自动生成 `layout.json` 和 `README.md`，把识别出的旧条目移到上表各分类目录。迁移期间根目录用 `.layout.lock` 协调，`layout.json` 的 `state` 是 `migrating`，完成后是 `ready` 并写入 `migrated_at`。
 
 迁移前会检查是否有正在运行的实例。提示 `Another DeepSeek Code / dcl / Desktop instance is running` 时，退出所有共用该目录的 dcl、Desktop、服务器和后台 Worker，再重新启动。
 
@@ -99,9 +99,9 @@ v17 起不再使用按消息整行存储大 JSON 数组的旧 `message_trajector
 
 ## 升级与备份
 
-首次使用分库版本时，会话列表起初为空，即使数据目录中已有旧库也是如此。dcl 不打开、改名或删除旧的 `deepseek_code.db` 及其 `-wal`、`-shm` 文件，也不会自动导入旧历史。需要查阅升级前的会话时，可用旧版 dcl 打开原数据目录。
+目录迁移不等于导入旧单库。首次使用分库版本时，旧 `deepseek_code.db` 的历史不会自动出现在列表里。dcl 不打开、改名或删除这个库及其 `-wal`、`-shm` 文件。要用旧版查阅，请打开升级前的独立备份，不要让旧程序写入已迁移的目录。另有旧会话文件时先用 `dcl sessions import-legacy <源文件> --preview` 检查格式和导入内容。
 
-整机迁移或备份时，先退出使用该目录的 dcl、Desktop、服务器和后台 Worker，再复制整个数据目录，包括根目录的 `global.db`、`layout.json`、`README.md`、`skills/`、`alias/`、`memory/profile/`、`knowledge/favorites/`、`mcp-servers.json`，以及 `config/`、`data/`、`state/`、`tasks/`、`cache/`、`diagnostics/`、`resources/`。`state/locks/` 是运行时锁，停止实例后不需要保留，但和其他目录一起复制不会损坏数据。项目文件和外部附件另行备份。
+整机迁移时，退出 dcl、Desktop、服务器和后台 Worker，复制整个数据目录，保留根目录条目、隐藏文件、SQLite 配套文件及各子目录，不要只复制 `global.db` 或只选 `data/`。另行备份项目文件和外部附件。恢复后用 `dcl --info` 核对路径，再用 `dcl sessions list` 检查会话。
 
 ## 导出一个会话
 
@@ -111,6 +111,13 @@ v17 起不再使用按消息整行存储大 JSON 数组的旧 `message_trajector
 read -r session_id  # 粘贴会话 ID，按 Enter
 dcl sessions export "$session_id"
 dcl sessions export "$session_id" --output session.jsonl
+```
+
+Windows PowerShell：
+
+```powershell
+$sessionId = Read-Host '会话 ID'
+dcl sessions export $sessionId --output session.jsonl
 ```
 
 默认向标准输出写 UTF-8 JSONL，每行一个对象。`--output` 在成功后生成文件，标准输出为空；目标已存在时命令报错并保留原文件。自定义数据目录时，在命令中加上创建会话时使用的 `--data-dir`。会话运行中也可以导出，快照只包含取样时已提交的数据。外部附件保留路径引用；导出含原始输入、工具结果和已保存的请求正文，分享前请检查内容。
