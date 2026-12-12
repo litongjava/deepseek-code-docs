@@ -184,13 +184,18 @@ dcl 的偏好文件和配置文件都先写入临时文件再一步替换。刷�
 | `--max-tokens <n>` | 每次回复的输出上限，见[输出上限与自动续写](./output-limit.md) |
 | `--effort off\|low\|medium\|high\|xhigh\|max` | 思考强度 |
 
-## 非交互地修改 CLI 提供商：`dcl config`
+## 非交互地选择默认模型和修改 CLI 提供商：`dcl config`
 
 ```bash
-dcl config show                      # 查看生效的配置，凭据会被隐藏
-dcl config set model deepseek-flash  # 可设置 model、base_url、api_format、api_key、max_tokens
-dcl config reset                     # 只删除 CLI 管理的提供商和偏好
+dcl config show                           # 查看生效的配置，凭据会被隐藏
+dcl config set model 'local::qwen3-32b'   # 选择已保存的 local 提供商下的模型
+dcl config set model deepseek-flash       # 在 cli 提供商下添加或选择模型
+dcl config reset                          # 只删除 CLI 管理的提供商和偏好
 ```
+
+用 `提供商ID::模型ID` 选择已有模型时，提供商和模型都必须已启用。成功后会显示 `Updated model: local::qwen3-32b`，只更新新会话的默认模型，不改提供商配置。找不到或已停用时，命令会提示可用的提供商或模型，不保存更改。
+
+只写模型名和写 `cli::模型名` 都指向 CLI 管理的 `cli` 提供商。`base_url`、`api_format`、`api_key` 和 `max_tokens` 也只修改这个提供商，不会切换默认模型。比如默认模型是 `local::qwen3-32b` 时，`dcl config set base_url ...` 不会修改 `local` 的地址。
 
 ## 手工编辑 `config.json`
 
