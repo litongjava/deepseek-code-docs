@@ -1,6 +1,14 @@
 # 设置项参考
 
-本页汇总可以调整 dcl 行为的设置项和环境变量。每一项的详细说明见对应的功能文档。
+在会话里输入 `/config` 打开[设置面板](#界面语言与-config-面板)。在终端运行 `dcl config show` 查看已保存的配置摘要（凭据会遮盖），用 `dcl --help` 查[启动参数](#常用启动参数)。面板会显示当前会话的值，不一定等于文件中的默认值。
+
+```bash
+dcl config show
+dcl config memory
+dcl config set shell.toolDefault brush
+```
+
+`dcl config set` 只接受支持的键，不是任意 JSON 编辑器。模型、工具和自动审批分别见[提供商](./providers.md)、[工具](./tools.md)和[自动权限](./auto-mode.md)。`dcl config import-legacy <旧设置文件>` 读取含 `model` 的旧 JSON，可导入 `api` 下的 `base_url`、`api_key`、`max_tokens`，新增并选中 `legacy-cli`，不覆盖同名提供商，不改源文件。`dcl config reset` 删除 `cli` 提供商并清空 CLI 偏好，不清空其他提供商或整个数据目录。
 
 ## config/settings.json
 
@@ -13,13 +21,13 @@
 }
 ```
 
-`spinnerTipsEnabled` 和 `promptSuggestionEnabled` 与 Claude Code 的同名设置含义一致。
-
 | 键 | 默认 | 作用 |
 |---|---|---|
-| `assistant_name` | `deepseek code` | 模型在内置系统提示词中的名称，见[助手名称](#助手名称) |
+| `assistant_name` | `deepseek code` | [助手名称](#助手名称) |
 | `spinnerTipsEnabled` | `true` | 运行中是否在状态行下显示提示，见[运行提示](./tips.md) |
 | `promptSuggestionEnabled` | `true` | 一轮结束后是否生成下一句建议，见[建议补全](./suggestions.md) |
+| `codexTransport` | `auto` | [Codex Responses 传输方式](#codex-responses-传输方式)，可设为 `http` |
+| `requestRecording.enabled` | 未指定 | [请求记录的优先级与完全访问](./request-recording.md#优先级与完全访问) |
 | `idleCompaction` | `true` | 会话空闲时，在提示词缓存到期前压缩很长的对话，见[空闲时压缩](./context-and-cost.md#空闲时压缩) |
 | `summarize_long_command_output` | `true` | 为模型标出长命令输出中省略的字节、整行和相关原文，见[发给模型的工具结果](./context-and-cost.md#发给模型的工具结果) |
 | `colorScheme` | `default` | 工具记录的配色，可选 `e-ink`，见[终端配色与工具显示](#终端配色与工具显示) |
@@ -27,7 +35,7 @@
 | `editorMode` | `normal` | 设为 `vim` 时使用 vim 风格编辑，见[vim 模式](./vim-mode.md) |
 | `hooks` | 无 | 工具调用前后执行的 hooks |
 | `sandbox` | `mode: workspace-write` | 沙箱模式与限制；项目级设置在 `.agents/settings.json`，见[沙箱](./sandbox.md) |
-| `shell` | 工具使用 Bash，手动终端保留原默认值 | 共用 Shell 配置，见下文 |
+| `shell` | `toolDefault: brush`，`terminalDefault: auto` | [模型命令和手动终端](#shell-配置) |
 | `python` | 无 | 默认 Python 解释器，见[Python 解释器](#python-解释器) |
 | `permissions` | 无 | `allow`、`ask`、`deny` 规则列表，见[权限](./permissions.md#规则) |
 | `remoteControlAtStartup` | `false` | 交互会话启动时自动连接远程控制，见[远程控制](./remote-control.md#启动时自动连接) |
@@ -39,24 +47,55 @@
 
 ## 界面语言与 `/config` 面板
 
-`/config` 的 **Config** 页按 `Name / Value / Description` 三列对齐展示所有配置项，长说明会在 `Description` 列内自动换行。操作提示（`Type to filter · Enter/Space to change · ←/→ to switch tabs · Esc to close`）固定显示在页面底部；配置项超出当前终端高度时，底部提示上方会显示当前范围与上下滚动提示（支持 `↑/↓`、`PageUp/PageDown`、`Home/End`）。
+`/config` 打开 **Config** 页，按 `←` / `→` 可切换 **Status**、**Config**、**Usage** 和 **Stats**。设置分为 `Name / Value / Description` 三列，长说明自动换行。底部显示操作提示和当前范围。用 `↑` / `↓`、`PageUp` / `PageDown`、`Home` / `End` 定位，按 `Enter` 或空格修改，`Esc` 关闭。
 
-在 **Config** 页中选中 **Language**（或直接输入 `/config language auto|en|zh`）可切换 CLI 界面与重连提示语言：
+输入名称或筛选键定位一行。枚举项每按一次就切到下一个值并保存；模型、提供商、Shell 等会打开选择器或询问输入。下表列出没有覆盖设置时的新会话初值。**筛选键不是文件路径**，也不一定能直接写成 `/config 键 值`。
 
-- `auto`（默认）：跟随操作系统 locale。
-- `en`：英文。
-- `zh`：中文。
+| 面板名称 | 筛选键 | 初值与可选值 |
+|---|---|---|
+| Model | `model` | 当前模型；按[模型选择顺序](./providers.md#启动参数)确定，可用 `/model` 切换 |
+| Provider | `provider` | 当前模型绑定的提供商；`/provider` 管理连接 |
+| Language | `language` | `auto` 跟随系统、`en` 英文、`zh` 中文。`/config language zh` 立即切换界面和重连提示；写入 `config/config.json`，选 `auto` 清除该字段 |
+| Assistant name | `assistant_name` | 自定义单行名称，初值见[设置文件](#config-settings-json) |
+| Permission mode | `permissions` | 初始 `auto`；面板轮换 `ask`、`accept-edits`、`plan`、`auto`、`dont-ask`，不含 [bypass](./permissions.md) |
+| Sandbox | `sandbox` | `workspace-write`、`read-only`、`danger-full-access`。保存用户设置，项目或 `--sandbox` 可覆盖。无可用后端时缺省沙箱可能未生效，查 [沙箱状态](./sandbox.md#平台没有可用的沙箱时) |
+| Effort | `effort` | `default` 跟随模型；`off`、`low`、`medium`、`high`、`xhigh`、`max`，支持情况取决于模型。见 [`/effort`](./providers.md#请求追踪与思考强度) |
+| Auto-compact | `autocompact` | `default`（80%，窗口至少 100 万 token 时 45%）、`off`、`70%`、`80%`、`90%` |
+| Idle compaction | `idle-compaction` | 默认 `on`，可选 `off`；对应 `idleCompaction` |
+| Compact reminder | `compact-reminder` | `default`（60%，窗口至少 100 万 token 时 40%），或 30% 到 90% 每 10 个百分点一档 |
+| Compact minimum | `compact-min` | `default`（10%）、`5%`、`10%`、`20%`、`30%`、`40%`、`50%` |
+| Global memory | `memory.global` | `on` / `off`，默认开 |
+| Project memory | `memory.project` | `on` / `off`，默认开 |
+| Team memory | `memory.team` | `on` / `off`，默认关；开启但未绑定团队时显示 `Team memory (no bound team)` |
+| Session memory | `memory.session` | `on` / `off`，默认开 |
+| Profile memory | `memory.profile` | `on` / `off`，默认开；见[记忆开关](#记忆开关) |
+| Experience | `experience` | 默认 `on`，可选 `off`；项目经验提醒 |
+| Project knowledge | `knowledge` | 默认 `off`，可选 `on`；[项目概览和区域卡片](./project-knowledge.md) |
+| Theme | `theme` | 初始 `dark`；另有 `light`、`dark-daltonized`、`light-daltonized`、`dark-ansi`、`light-ansi` |
+| Color scheme | `color-scheme` | 默认 `default`，可选 `e-ink` |
+| Tool display | `tool-display` | 默认 `default`，可选 `compact` |
+| Editor mode | `editor` | 默认 `normal`，可选 `vim`；也可输入 `/vim` |
+| Prompt color | `color` | `default` 或 `red`、`orange`、`yellow`、`green`、`blue`、`purple`、`pink`、`cyan` |
+| Focus mode | `focus` | 初始显示 `false`；使用 `/focus on` 或 `/focus off` 切换 |
+| Output style | `output-style` | 默认 `default`，另有 `explanatory`、`learning` |
+| Terminal renderer | `tui` | 默认 `default`，可选 `fullscreen` |
+| Web search | `search` | 独立搜索初始 `not configured`；可配 `deepseek`、`openai`、`anthropic`，未单独配置不代表聊天模型不能搜索 |
+| Web fetch proxy | `fetch-proxy` | 默认无代理；输入 HTTP 代理地址或 `clear` 清除 |
+| Web fetch Playwright | `fetch-playwright` | 默认 `on`，可选 `off`；见[浏览器回退](#webfetch-外部-reader-与本机无头-chrome-playwright-回退) |
+| Shell | `shell` | 初始 `brush (built-in)`；[可选程序因平台而异](#shell-配置) |
+| Status line | `statusline` | `configure ›` 打开 `/statusline`；默认用主题色，显示模式、权限、模型与推理、目录、分支、会话名、上下文和费用，未设自定义命令 |
+| Coder model | `superAgent.agents.coder.model` | `inherit` 继承 Router 模型，或填模型 ID |
+| Reviewer model | `superAgent.agents.reviewer.model` | `inherit` 或模型 ID |
+| Enable Tester | `superAgent.agents.tester.enabled` | 默认 `true`，可设 `false` |
+| Tester model | `superAgent.agents.tester.model` | `inherit` 或模型 ID，见 [Super Agent](./super-agent.md) |
 
-设置保存在数据目录的 `config/config.json`（`language` 字段，`auto` 时清除该字段），与桌面端共用，并在当前会话立即生效。
+直接输入 `/config autocompact 75%` 也能设置面板之外的百分比。三项范围和作用见[上下文用量](./context-and-cost.md)。记忆用 `/config memory team on`，不要写成 `/config memory.team on`。`sandbox`、`idle-compaction`、`experience`、`knowledge`、`editor` 只能在面板中按这些键筛选，不能作为 `/config` 子命令。终端可用 `dcl config set knowledge.enabled true` 和 `dcl config set experience.enabled false`。
 
 ## 终端配色与工具显示
 
 在交互会话中打开 `/config` 的 **Config** 页，输入设置名或完整键（`color-scheme`、`tool-display`）筛选，按 `Enter` 或空格切换值。两项可以独立设置，立即作用于当前记录，并保存在数据目录的 `config/settings.json` 中。下次启动或恢复会话时沿用这些设置。
 
-| 设置 | 默认值 | 另一选项 |
-|---|---|---|
-| **Color scheme** | `default` 使用当前主题的配色 | `e-ink` 将工具标题、待办和命令输出中原本白色或接近白色的文字改用终端前景色，便于在白底墨水屏上阅读；状态圆点和 diff 仍用原有配色。 |
-| **Tool display** | `default` 在工具标题下显示结果预览 | `compact` 将一般工具折叠成可点击的单行标题，收发消息直接显示全文。详见[紧凑工具记录](./tool-calls.md#紧凑工具记录)。 |
+`e-ink` 把工具标题、待办和命令输出中接近白色的字改为终端前景色，状态圆点和 diff 不变。`compact` 把一般工具折叠为可点击的标题，收发消息仍显示全文。
 
 也可以直接在会话输入框中设置。例如，在白底终端使用紧凑工具记录：
 
@@ -82,17 +121,45 @@ dcl config set assistant_name ""          # 恢复默认名称 deepseek code
 
 ## 请求记录
 
-在 `config/settings.json` 中设置 `"requestRecording": { "enabled": true }` 可开启原始模型请求与响应记录，设为 `false` 可显式关闭。默认关闭；`--full-access`（`--yolo`）在未显式配置时自动开启。
-
-优先级是 `--record-requests` 强制开启 → `DEEPSEEK_CODE_RECORD_REQUESTS` 的有效值 → `requestRecording.enabled` → 完全访问模式自动开启。环境变量支持 `1`、`true`、`0`、`false`。请求体不脱敏，完整示例、保存位置与隐私说明见[请求记录](./request-recording.md)。Desktop 使用同一份数据目录配置。
+`requestRecording.enabled` 控制原始请求与响应记录。正文不脱敏；完全访问模式下尤其要确认是否启用。启动参数、`DEEPSEEK_CODE_RECORD_REQUESTS` 和文件的优先级见[开启与关闭](./request-recording.md#开启与关闭)。
 
 ## 流式模型请求
 
-流式请求的读取空闲超时（`request_timeout_secs`）、连接池空闲时长（`pool_idle_timeout_secs`）和内容后超时恢复（`post_content_timeout_recovery`）在 `config/orchestration.toml` 的 `[http]` 段配置。默认分别为 `300` 秒、`300` 秒和 `false`，修改后需重启进程生效。完整配置示例见[流式请求超时与重试](./providers.md#流式请求超时与重试)。
+读取空闲超时、连接池和恢复策略见[流式请求超时与重试](./providers.md#流式请求超时与重试)。引擎读取的 `config/orchestration.toml` 与数据目录中多代理用的 `config/orchestrator.toml` 不是同一个文件。
+
+### Codex Responses 传输方式
+
+`openai-codex-responses` 默认使用 `auto`，即[自动尝试 WebSocket](./providers.md#codex-responses-自动连接)。若网关不兼容，想固定用 HTTP，把以下字段合并到数据目录的 `config/settings.json`：
+
+```json
+{
+  "codexTransport": "http"
+}
+```
+
+环境变量 `DEEPSEEK_CODE_CODEX_TRANSPORT` 优先于文件。两处均用小写 `auto` 或 `http`。Linux / macOS 只为一次启动指定：
+
+```bash
+DEEPSEEK_CODE_CODEX_TRANSPORT=http dcl
+```
+
+Windows PowerShell：
+
+```powershell
+$previous = $env:DEEPSEEK_CODE_CODEX_TRANSPORT
+try {
+    $env:DEEPSEEK_CODE_CODEX_TRANSPORT = 'http'
+    dcl
+} finally {
+    $env:DEEPSEEK_CODE_CODEX_TRANSPORT = $previous
+}
+```
+
+若连接失败后已回退到 HTTP，要重试 WebSocket，请在 `auto` 下新建会话。用[请求记录](./request-recording.md#查看记录)确认实际传输方式。
 
 ## 记忆开关
 
-在 `/config` 面板中可以分别切换五类记忆：Profile（用户画像）、Global、Project、Session 默认开启，Team 默认关闭。用户画像是跨项目共享的个人资料，不是全局记忆索引；内容与大小限制见[用户画像](./memory.md#用户画像)。
+`/config memory` 后接 `profile`、`global`、`project`、`session` 或 `team`。用户画像是跨项目共享的个人资料，不是全局记忆索引；内容与大小限制见[用户画像](./memory.md#用户画像)。
 
 | 操作 | 命令行 | 交互会话 |
 |---|---|---|
@@ -107,14 +174,14 @@ dcl config set assistant_name ""          # 恢复默认名称 deepseek code
 独立联网搜索（`deepseek_search`）与 `WebFetch` 代理（`web_fetch.proxy`）保存在 `config/config.json`，每次调用实时生效，无需重启：
 
 ```bash
-dcl config set search.provider deepseek|openai|anthropic
-dcl config set search.api_key sk-...
+dcl config set search.provider deepseek
 dcl config set search.base_url https://api.deepseek.com/anthropic/v1
 dcl config set search.model deepseek-flash
-dcl config set fetch.proxy http://127.0.0.1:10808   # 设为空字符串 "" 可清除
+dcl config set fetch.proxy http://localhost:10808   # 仅当本机代理监听此端口
+dcl config set fetch.proxy clear                    # 清除代理
 ```
 
-在交互会话中也可通过 `/search-config`、`/config search`、`/config fetch-proxy`、`/config fetch-playwright [on|off]`，或在 `/config` 面板的 `Config` 页（`Web search` / `Web fetch proxy` / `Web fetch Playwright`）直接配置。详见[联网搜索与深度研究](./web-search.md)。
+上例不设置密钥。建议用 `/search-config` 或 `/config search` 的隐藏输入，而不是把 `search.api_key` 写进终端历史。代理也可用 `/config fetch-proxy`；`web_fetch.proxy` 是 `fetch.proxy` 的别名。详见[联网搜索与深度研究](./web-search.md)。
 
 ### `WebFetch` 外部 Reader 与本机无头 Chrome（Playwright）回退
 
@@ -137,7 +204,7 @@ dcl config set fetch.proxy http://127.0.0.1:10808   # 设为空字符串 "" 可�
 ```
 
 - 环境变量覆盖：`DEEPSEEK_CODE_WEBFETCH_PLAYWRIGHT=0|1`、`DEEPSEEK_CODE_WEBFETCH_CHROME_PATH`、`DEEPSEEK_CODE_WEBFETCH_PLAYWRIGHT_IDLE_MS`。
-- `WebFetch` 同时支持抓取 `application/pdf`（体积上限 20 MiB），自动提取文本层并对扫描版 PDF 复用本地 OCR 服务（超过 10 页默认读取 `1-10` 页，可通过 `pages` 参数翻页）。
+- `/config fetch-playwright` 查看实际开关，追加 `on` 或 `off` 修改。哪些地址不交给 Reader、PDF 大小与页数限制见 [WebFetch](./web-fetch.md#webfetch-工具)。
 
 ## 系统资源监控
 
@@ -169,7 +236,7 @@ dcl 与 Desktop 共用内置宿主机资源监控器，通过原生系统调用�
 
 ## Shell 配置
 
-`shell` 与其他设置共用 `config/settings.json`。模型工具读取 `toolDefault`，dcl 的 `!` 命令读取 `terminalDefault`；工具参数显式指定 `shell` 时优先。
+`shell` 与其他设置共用 `config/settings.json`。模型工具读取 `toolDefault`，dcl 的 `!` 命令读取 `terminalDefault`；工具参数显式指定 `shell` 时优先。下面是 Windows 改用外部 Git Bash 的示例，不是默认配置：
 
 ```json
 {
@@ -194,7 +261,7 @@ Shell 名称支持 `brush`、`bash`（Windows 交互配置下使用 `git-bash`�
 
 在交互会话中，可以通过 `/config` 面板的 **Shell** 项或 `/config shell` 命令快速切换：
 
-- `/config shell`：打开上下键枚举选择器（Windows 列出 `brush`、`git-bash`、`pwsh`、`powershell`、`cmd`、`wsl`；选择 `wsl` 时继续通过选择器挑选已安装的发行版）。
+- `/config shell`：选择默认工具 Shell。Linux 和 macOS 列出 `brush`、`bash`、`zsh`、`fish`、`sh`；Windows 列出 `brush`、`git-bash`、`pwsh`、`powershell`、`cmd`、`wsl`。选择 `wsl` 后再选发行版。
 - `/config shell brush` / `/config shell git-bash`：一步切换默认工具 Shell（Windows 下不再接受泛称 `/config shell bash`，请显式使用 `git-bash` 或 `brush`）。
 - `/config shell show` / `/config shell set <field> <value>`：查看完整解析状态或设置任意 `shell.*` 字段。
 
@@ -208,7 +275,7 @@ dcl config set shell.toolDefault git-bash   # 随时切回 Git Bash
 ```
 
 - **执行架构**：前台命令、后台任务（`run_in_background: true`）与 `Monitor` 均运行在进程内/专属 OS 线程中，并通过独立的 Windows Job Object（启用 `JOB_OBJECT_LIMIT_BREAKAWAY_OK`，且豁免 `adb` 这类会拉起常驻守护进程的短命客户端，使其守护进程跨调用存活；超时或 `TaskStop` 取消时整棵清理其余子孙进程且不影响宿主 `dcl`）。受管会话下的前台 `brush` 调用同样支持超时自动转后台（`timed_out_to_background: true`）。
-- **内置工具命令与 `rg`**：`brush` 内置 `rg`（基于 ripgrep 官方 `grep-regex` / `grep-searcher` / `grep-printer` / `ignore` crate，支持管道 stdin、`.gitignore` 与常用 ripgrep 参数）、`dc-glob`、`dc-read`，以及与 `TodoRead`/`TodoWrite` 共享会话存储的 `dc-todo-read`/`dc-todo-write`，方便在单次 `Bash` 调用中用管道和 `&&` 串联（如 `cargo test && dc-todo-write --completed "Add tests" --in-progress "Update docs"`）。非 `brush` 宿主 Shell 下也会在 `PATH` 中提供 `dc-glob`、`dc-read`、`rg` shim（转发到 `dcl tool <glob|read|rg>`）。
+- **内置工具命令与 `rg`**：`brush` 内置 `rg`（支持管道输入、`.gitignore` 与常用 ripgrep 参数）、`dc-glob`、`dc-read`，以及与 `TodoRead`/`TodoWrite` 共享会话待办的 `dc-todo-read`/`dc-todo-write`。在一次 `Bash` 调用中可用管道和 `&&` 串联，例如 `cargo test && dc-todo-write --completed "Add tests" --in-progress "Update docs"`。使用其他 Shell 时，`PATH` 中的 `dc-glob`、`dc-read`、`rg` 会转发给 `dcl tool` 的对应子命令。
 - **内置 MCP 工具命令**：当前会话已启用的 `mcp__<server>__<tool>` 工具会自动去掉 `mcp__` 前缀，以 `<server>__<tool>` 注册为 `brush` 内置命令（支持命令替换 `$()` 与管道），让模型在单次 `Bash` 调用中串行编排多个 MCP 步骤（如 `mobile-mcp__mobile_list_available_devices && mobile-mcp__mobile_click_on_screen_at_coordinates --device <id> --ref @e5 && sleep 1 && mobile-mcp__mobile_take_screenshot --device <id>`）。参数按 JSON Schema 自动做类型转换（支持 `--key value`/`--flag`/`--no-flag`/重复数组、单位置参数绑定、`--json '{...}'`、`--stdin` 管道与 `--help`）；权限校验与原生 MCP 一致（`Plan` 模式放行只读、拒绝写操作）；MCP 返回的图片块除落盘到临时文件外，还会自动将最近 2 张作为多模态附件随本次 `Bash` 结果直接回传给模型看图。
 - **独立子进程场景**：仅 `detach: true`（Windows 下使用 `CREATE_NO_WINDOW` 无黑窗启动，且不再套用 kill-on-close Job Object）与启用 OS 沙箱时通过 `dcl brush` 拉起独立子进程；沙箱下的 `dcl brush` 会通过带随机令牌的临时本地回环桥将 `<server>__<tool>` 调用转发回宿主执行并复用宿主权限与图片附着。
 - **多调用入口**：`brush` 中的 coreutils/findutils 以独立子进程运行，支持管道和重定向。工具出错时，标准错误以工具名开头：例如读取不存在的文件时，`ls` 输出 `ls:`，`cat` 输出 `cat:`，而不是 `dcl:`。也可以通过 `dcl applet <工具> [参数...]` 直接运行工具，不读取配置、不创建会话，并返回工具自身的退出码：
@@ -220,7 +287,7 @@ dcl config set shell.toolDefault git-bash   # 随时切回 Git Bash
 
 Bash 路径优先级：`DEEPSEEK_CODE_BASH_PATH` 环境变量 → `shell.bashPath` → 自动发现。显式路径必须是存在的绝对文件路径；不能填 System32 或 WindowsApps 中的 WSL Bash 别名。路径失效时直接报错。将 `bashPath` 设为 `null` 或删除该字段可恢复自动发现。
 
-`dcl config show` 的 `shell` 项显示保存值、实际程序路径和来源（`environment`、`settings`、`detected`），解析失败时显示原因。文件配置对下一条命令生效；环境变量变更需要重启应用和 Worker。
+`dcl config show` 的 `shell` 项显示保存值、实际程序路径和来源（`builtin`、`environment`、`settings`、`detected`），解析失败时显示原因。文件配置对下一条命令生效；环境变量变更需要重启应用和 Worker。
 
 ### WSL
 
@@ -249,8 +316,8 @@ dcl config set shell.terminalDefault wsl
 }
 ```
 
-```powershell
-dcl config set python.path /usr/bin/python3
+```bash
+dcl config set python.path python3   # Windows 也可指定 python.exe 的完整路径
 dcl config set python.path ""        # 清除，恢复自动解析
 dcl config show                      # 查看保存值
 ```
@@ -286,21 +353,36 @@ dcl config show                      # 查看保存值
 
 ## 常用启动参数
 
-| 参数 | 作用 | 文档 |
-|---|---|---|
-| `-m, --model` | 模型 | [模型与提供商](./providers.md) |
-| `--api-format` | 协议 | [模型与提供商](./providers.md) |
-| `--max-tokens` | 输出上限 | [输出上限与自动续写](./output-limit.md) |
-| `--permission-mode` | 权限模式 | [权限模式与工具审批](./permissions.md) |
-| `--allowed-tools` | 本次免确认的工具 | [权限模式与工具审批](./permissions.md) |
-| `--allow-dangerously-skip-permissions` | 兼容参数；普通启动已允许切换 bypass | [权限模式与工具审批](./permissions.md#权限模式) |
-| `--yolo` / `--full-access` | 完全访问：bypass 并忽略命令黑名单、deny 规则和沙箱 | [权限模式与工具审批](./permissions.md#完全访问) |
-| `--data-dir` | 数据目录 | [数据目录](./data-directory.md) |
-| `--coordination-dir` | 本地协调目录 | [本地协调](./local-coordination.md) |
-| `-p, --print` | 非交互执行一次 | [非交互模式](./non-interactive.md) |
-| `--json-schema` | 结构化输出 | [结构化输出](./structured-output.md) |
+顶层选项放在子命令之前。`-p`、`-n` 在子命令后可能另有含义，例如 `dcl query -p "任务"` 的 `-p` 是 `--prompt`，`dcl init -n 示例` 的 `-n` 是 `--name`。具体用法查 `dcl <子命令> --help`。
 
-完整列表用 `dcl --help` 查看。
+### 项目和会话
+
+- `-C, --path <目录>` 选择项目，默认当前目录。`--add-dir <目录>` 追加可信目录，可重复。`--ide` 仅在恰好一个编辑器扩展匹配工作区时自动连接。
+- `--data-dir` 选择[数据目录](./data-directory.md)，`--coordination-dir` 单独选择[本地协调目录](./local-coordination.md)。
+- `--name <标题>` 保存会话标题。`--session-id <UUID>` 指定未用过的新 ID。`-w, --worktree [名称]` 为新会话创建独立 Git 工作树，不填名称自动生成，退出后保留。用 `/worktree status` 查看。
+- `-r, --resume <ID>` 与 `-c, --continue` 二选一，后者恢复本项目最近的会话。加 `--fork-session` 复制到新会话再继续。恢复或分叉都不能同时用 `--session-id` 或 `--worktree`。见[恢复会话](./index.md#恢复会话)。
+- `--role agent`（默认）或 `--role router` 选择 [Super Agent](./super-agent.md) 角色，独立于权限模式。`--agent-teams` 启用实验性[代理团队](./agent-teams.md)。
+- `--init` 或 `--maintenance` 在启动时运行相应的设置 Hook；`--init-only` 运行初始化 Hook 后退出，不请求模型，不能配合工作树、分叉或流式输入。两个初始化选项均与 `--maintenance` 互斥。它们不同于创建项目说明的 `dcl init`。
+
+### 模型和提示词
+
+- `-m, --model`（也可用 `CLAUDE_MODEL`）、`--provider`、`--base-url`（也可用 `API_BASE_URL`）、`--api-key-env`、`--api-format anthropic|openai` 见[模型与提供商](./providers.md#启动参数)。`--auto-route` 仅允许新会话使用[已配置的轻量模型路由](./index.md#按任务找子命令)，不能与 `--provider`、`--model`、`--resume` 或 `--continue` 同用。
+- `--effort` 可选 `off`、`low`、`medium`、`high`、`xhigh`、`max`。`--max-tokens` 用正整数指定[输出上限](./output-limit.md)，不是上下文窗口。
+- `--system-prompt` 与 `--system-prompt-file` 二选一，提供系统提示词；`--append-system-prompt` 与 `--append-system-prompt-file` 二选一，在其后追加文字。文件须为 UTF-8。`--prompt-origin typed|generated` 标明转交给进程的位置参数来自输入还是自动生成，默认 `typed`。
+
+### 权限与隔离
+
+- `--permission-mode` 选择[权限模式](./permissions.md#权限模式)，默认 `auto`。`--allowed-tools`（`--allowedTools`）本次免确认，仍受拒绝规则和计划模式约束；`--disallowed-tools`（`--disallowedTools`）本次拒绝，普通 bypass 也遵守。多个工具名后用 `--` 隔开任务文本。
+- `--dangerously-skip-permissions` 以 bypass 启动；`--allow-dangerously-skip-permissions` 是兼容开关，普通启动已允许切换。`--sandbox` 本次覆盖沙箱模式，值见上表。
+- `--full-access`（`--yolo`）默认进入 bypass，在 bypass 下还会忽略拒绝规则和沙箱。若显式选了其他模式，不会仅因这个标志就切到 bypass。只在可丢弃环境使用，注意[请求记录](./request-recording.md#开启与关闭)。
+
+### 脚本和诊断
+
+- `-p, --print` 或 `-n, --no-interactive` [非交互执行](./non-interactive.md)。`--max-turns` 用正整数限制每条用户消息的模型和工具循环次数，默认不限。`--json-schema` 传入 [JSON Schema 字符串](./structured-output.md)。
+- `--output-format` 可用 `text`（默认）、`json`、`stream-json`。`--input-format` 默认 `text`，用 `stream-json` 时输出也须选 `stream-json`。流式输入支持 `--replay-user-messages` 回显已接收消息和 `--permission-prompt-tool stdio` 交给宿主审批；流式输出支持 `--include-partial-messages`。见 [SDK](./sdk.md)。
+- `--ax-screen-reader` 使用平铺输出，禁用边框、动画、鼠标捕获和全屏。`-v, --verbose` 增加事件或日志详情。
+- `-d, --debug [类别]` 开启诊断，可用 `--debug api,hooks` 等形式选择 `api`、`hooks`、`mcp`、`lsp`、`skills`、`permissions`、`cli`。`--debug-file <文件>` 追加脱敏的 UTF-8 诊断；`--record-requests` 则记录**未脱敏**的模型通信。
+- `--info` 显示版本、操作系统、启动目录、数据目录和引擎；`-V, --version` 只看版本；`-h` 看摘要，`--help` 看完整帮助。
 
 ## 环境变量名称迁移
 

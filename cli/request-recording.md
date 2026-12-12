@@ -1,6 +1,6 @@
 # 请求记录
 
-请求记录把会话中实际发给模型服务的 HTTP 请求和收到的原始响应保存到本机，适合排查模型请求失败、上下文压缩和工具调用问题。每次 HTTP 尝试单独保存，重试也有自己的记录。
+请求记录把会话中的模型请求和响应保存到本机，适合排查请求失败、上下文压缩和工具调用问题。每次尝试单独保存。若使用 [Codex Responses](./providers.md#codex-responses-自动连接)，还能检查走的是 WebSocket 还是 HTTP、有没有只发送新增内容。
 
 ::: warning 隐私与分享
 请求体和响应正文**不脱敏**，可能包含完整对话、发给模型的文件内容、工具参数与工具结果，以及其中的密钥和个人信息。认证请求头（例如 `Authorization`、`Proxy-Authorization`、Cookie 和 API Key）会被移除，但这不代表整份记录已经脱敏。分享或上传前，请检查所有文件，只提供排查所需的内容。
@@ -8,7 +8,14 @@
 
 ## 在代理日志中关联请求
 
-普通对话、上下文压缩和供应商原生联网搜索使用同一组关联请求头。通过 `x-dcl-request-kind` 区分 `turn`、`compaction` 和 `web-search`。有会话时可按 `x-dcl-session-id` 筛选，子会话有父 ID 时还会发送 `x-parent-session-id`。回合内的请求带 `x-dcl-turn-id`；手动压缩也可以只用会话 ID 关联。一次请求的重试共用 `x-request-id`，`x-dcl-retry-count` 从 0 递增。
+普通对话、上下文压缩和供应商原生联网搜索共用以下 HTTP 请求头。复用 WebSocket 时不会为每条消息重新握手，请结合本机记录区分各次发送。
+
+- `user-agent`、`x-app`、`originator` 标识 dcl 或 Desktop；`x-dcl-runtime`、`x-dcl-os`、`x-dcl-arch` 描述运行环境。
+- `x-dcl-session-id` 对应当前会话，恢复后不变。子代理有自己的会话 ID，能取得父 ID 时附带 `x-parent-session-id`。
+- `x-dcl-request-kind` 区分 `turn`、`compaction` 和 `web-search`。同一轮工具循环共用 `x-dcl-turn-id`，新一轮或恢复执行会生成新值。手动压缩可按会话 ID 查。
+- `x-request-id` 与 `x-client-request-id` 标识一次模型请求，对应主循环请求详情中的 ID。网络重试保留它，`x-dcl-retry-count` 从 `0` 递增。
+
+一次请求可能包含多条消息和多个工具结果。消息 ID、工具调用 ID 和供应商响应 ID 分别用于存储消息、配对工具结果和定位响应，不能代替会话 ID。
 
 ## 开启与关闭
 
@@ -87,23 +94,30 @@ $sessionId = Read-Host '粘贴会话 ID'
 dcl requests $sessionId
 ```
 
-命令按序号列出请求用途（`purpose`）、模型（`model`）、HTTP 状态（`HTTP`）、响应完成状态（`completed`），以及各文件的字节数和完整路径。这里的 `completed` 对应元数据中的 `stream_completed`，不表示整个会话或压缩任务已经完成。用文本编辑器打开对应文件查看正文；压缩记录 `compaction-*.json` 需要在输出的目录中另行打开。
+命令按序号列出请求用途（`purpose`）、模型（`model`）、状态（`HTTP`）、响应是否完成（`completed`）、传输方式（`transport=websocket` 或 `transport=http`），以及各文件的字节数和完整路径。旧记录缺少 `transport` 时按 HTTP 显示。`completed` 对应 `stream_completed`，不表示整个会话或压缩任务已经完成。压缩记录 `compaction-*.json` 需要在输出的目录中另行打开。
 
 查看时必须使用记录生成时的同一个数据目录；自定义目录可用 `--data-dir` 或 `DEEPSEEK_CODE_DATA_DIR` 指定。没有记录时显示 `No request records`，不会补录历史请求，也不会为查看而创建记录目录。会话已删除但记录目录仍存在时，仍可查看。
 
 ## 保存位置与文件
 
-记录位于 `<数据目录>/diagnostics/request-records/<会话ID>/`。默认数据目录是 Linux / macOS 的 `~/.deepseek-code`、Windows 的 `%USERPROFILE%\.deepseek-code`。
+记录位于[数据目录](./data-directory.md)下的 `diagnostics/request-records/<会话ID>/`。
 
-同一次 HTTP 尝试的各个文件使用相同的文件名前缀 `NNNN-<请求ID>-aK`：`NNNN` 是会话内递增序号，至少四位；`K` 是尝试次数，从 `1` 开始，重试为 `a2`、`a3` 等，每次重试也分配新的会话内序号。恢复会话后继续编号，不覆盖已有文件。
+同一次尝试的各个文件使用相同的文件名前缀 `NNNN-<请求ID>-aK`：`NNNN` 是会话内递增序号，至少四位；`K` 是尝试次数，从 `1` 开始，重试为 `a2`、`a3` 等，每次重试也分配新的会话内序号。恢复会话后继续编号，不覆盖已有文件。
 
-- `.request.json`：实际发送的请求体，按发送时的字节保存，不脱敏、不重新排版。
+- `.request.json`：完整请求体。HTTP 按原始字节保存；WebSocket 即使只发送增量，也保存**完整逻辑请求**，不是原始帧。
 - `.headers.json`：移除认证和可识别敏感信息后的请求头。
-- `.sse.txt`：流式响应的原始字节，保留 SSE 事件及其顺序。使用二进制事件流的协议也按原始字节保存，不能仅凭扩展名判断为文本。
+- `.sse.txt`：Codex Responses 的两种传输都以 SSE 格式保存响应事件，WebSocket 事件会转成 SSE。HTTP 流按原始字节保存，二进制事件流不一定能当文本读。
 - `.response.json`：非流式响应或 HTTP 错误响应的原始正文；错误正文可能是纯文本或 HTML，不保证是有效 JSON。
 - `.meta.json`：请求用途 `purpose`、提供商和模型、会话与请求 ID、尝试次数 `attempt`、HTTP 状态 `http_status`、开始与结束时间、完成状态 `stream_completed` 和错误信息。可由 `started_at` 与 `ended_at` 的差值判断该次尝试的耗时；未结束时结束时间为空。元数据中的 URL 会去掉查询参数、片段和用户名密码。
 
 请求尚未收到响应时，可能没有响应文件，HTTP 状态也可能为空。取消或断流后会保留已收到的部分内容；判断是否完整时要结合元数据，HTTP 200 本身不代表响应完整。记录写入失败会记入诊断日志，不阻止模型请求继续；响应文件写入失败时，元数据还会尽可能保存 `recording_error`。因此，即使 `stream_completed` 为 `true`，也要检查是否存在记录写入错误，不能仅据此断言本地文件完整。
+
+### 核对增量发送
+
+查看 `.meta.json` 的 `sends`。它按顺序列出同一次尝试中的发送，例如续接被拒后重新发送完整输入，或回退到 HTTP。顶层同名字段只描述最后一次发送：
+
+- `transport` 是传输方式；`incremental` 表示是否只发送新增项；`previous_response_id` 指向续接的响应；`full_reason` 说明改发完整输入的原因（如有）。
+- `bytes_sent` 计算请求载荷的 UTF-8 字节数，不含 TLS、HTTP 或 WebSocket 的封装开销。不要用 `.request.json` 的文件大小估算增量流量。
 
 ### 上下文压缩
 
