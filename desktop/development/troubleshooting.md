@@ -28,6 +28,8 @@ ss -ltnp | grep -E ':(5200|5201|3008[5-9]) '
 
 ## 401 或浏览器报告 CORS
 
+先在网络面板确认失败的请求。侧栏健康检查使用 `GET /health`，不是 `/api/health`。前者无需 Bridge Key；后者返回 401 不表示服务未启动。健康检查成功也不代表 `GET /api/filesystem/tree` 等受保护接口已经通过认证。读取会话列表的 SQLite 日志不是鉴权错误。
+
 核对浏览器来源是否为允许的 `http://127.0.0.1:5200`，并检查 Bridge Key 是否来自当前后端实例。桌面端的存储不会自动同步到 Chrome。
 
 Bridge 的鉴权中间件可能在 CORS 层处理前直接返回 401，因此未授权响应也可能表现成跨域错误。先核对凭据，再判断是否真的需要修改来源列表。
@@ -51,6 +53,19 @@ Bridge 的鉴权中间件可能在 CORS 层处理前直接返回 401，因此未
 GitHub 请求由 Bridge 处理。“未连接”时按[GitHub 连接](../guide/quick-start.md#github-连接)填写个人访问令牌，或配置 OAuth 后重新连接；令牌被拒绝时确认它带有 `repo` 权限且未过期。
 
 ## 开发检查命令
+
+复查具体功能时，可在应用仓库选择一组测试运行。使用临时项目和隔离数据目录，验证保存后重新读取的结果，不要用真实账号或付费请求做测试。
+
+```sh
+npm run test:run -- src/components/CustomizePage.test.tsx src/components/AgentCustomization.test.tsx
+npm run test:run -- src/features/project/SidebarProjects.test.tsx src/features/project/projectWorkflow.test.tsx src/features/project/useLastCodeProject.test.ts src/components/ProjectsPage.test.tsx
+npm run test:run -- src/utils/modelConfig.test.ts src/components/ModeModelDefaults.test.tsx src/features/model-catalog/useModelCatalog.test.ts
+npm run test:run -- src/utils/chatErrors.test.ts src/components/chat/RequestErrorCard.test.tsx src/features/trajectory/streaming.test.ts
+```
+
+检查项目切换时，从已有用户消息的 Code 项目会话新建对话，确认工作区栏只有一条。若出现两条，检查控制台是否报告重复的 React `key`。工作区栏和用量栏是同级组件，应分别使用 `workspace:` 和 `usage:` 前缀，不能只用同一个会话 ID。
+
+检查保存失败时，重新读取会话，核对固定状态和项目关联没有部分写入。检查提示词和工具设置时，在保存完成前切页，确认迟到的提示不会出现在另一页。浏览器模拟响应可以检查界面，但不能证明原生文件选择器、系统剪贴板或真实供应商可用。
 
 在应用目录运行与变更相关的检查：
 

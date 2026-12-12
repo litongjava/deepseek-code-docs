@@ -1,15 +1,15 @@
 # 模型供应商与会话模型
 
-在原有 **Settings → Models** 页面管理供应商。页面不再显示“对话模型”的 Opus / Sonnet / Haiku 档位分配；新建会话直接按供应商选择已启用的模型。
+在**设置 → 模型**管理供应商。新建会话时，按供应商选择已启用的模型。
 
 ## 添加供应商
 
 点击供应商列表旁的加号，选择以下一种类型：
 
-- **第三方模型供应商**：目录取自本机安装的 DeepSeek Harness，使用 `@earendil-works/pi-ai@0.85.1` 的公开元数据，共 40 个供应商、1354 个模型。选择供应商后带入地址、原生协议和模型参数；不读取 Harness 中保存的私人凭据。
-- **自定义模型 API**：填写 ID、Name、URL、API Key、API 和 Protocol。API 与 Protocol 新建默认均为 `openai-responses`；`openai-responses` 下可选 `openai-responses`（标准）、`openai-codex-responses`（将系统提示词前置为 `developer` 消息以提升多轮 Prompt Cache 复用）或 `azure-openai-responses`，也可切换为 `openai-completions`、`anthropic-messages` 或 `google-generative-ai`。API Key 显示在 URL 下方，默认遮挡。ID 保存后固定，名称和连接参数可继续修改。已保存供应商的顶部 Name 可直接编辑，点击旁边的“保存”即可更新名称。
+- **第三方模型供应商**：从应用内置目录选择供应商，自动带入地址、原生协议和模型参数。目录不包含你的凭据。
+- **自定义模型 API**：填写**供应商 ID**、**供应商名称**、**API 地址**、**API 密钥**，选择 **API** 和**协议**。两者新建时默认均为 `openai-responses`；`openai-responses` 下可选 `openai-responses`（标准）、`openai-codex-responses`（将系统提示词前置为 `developer` 消息）或 `azure-openai-responses`，也可切换为 `openai-completions`、`anthropic-messages` 或 `google-generative-ai`。密钥默认遮挡。ID 保存后固定，名称和连接参数可继续修改。在顶部编辑**供应商名称**后点击**保存**即可改名。
 
-自定义地址使用服务根地址或 `/v1` 基础地址，例如 `http://127.0.0.1:8317/v1`。先保存供应商，再点击“获取模型列表”；也可以直接手动添加模型。获取列表后点击“保存”应用变更。
+自定义地址使用服务根地址或 `/v1` 基础地址，例如 `http://localhost:8317/v1`。先保存供应商，再点击“获取模型列表”；也可以直接手动添加模型。获取列表后点击“保存”应用变更。
 
 OpenCode Go 是目录中的一个特殊供应商：它的全部模型分属四种协议（Chat Completions、Responses、Messages、Gemini），每个模型在目录里自带协议和接口地址，供应商的 Base URL 留空。选择 `OpenCode Go` 后按模型选择即可，不要手工填一个统一的地址，否则其他协议的模型会发到错误的端点。Key 使用 `OPENCODE_API_KEY`，或在该供应商设置里直接填写。命令行侧的说明见[接入 OpenCode Go](../../cli/opencode-go.md)。
 
@@ -27,7 +27,7 @@ OpenCode Go 是目录中的一个特殊供应商：它的全部模型分属四�
 
 ## 单独配置模型
 
-每个模型可编辑 ID、显示名称、启用状态、Context window、Max output tokens，以及 Text / Image 输入类型。
+每个模型可编辑**模型 ID**、**模型名称**、启用状态、**上下文窗口**、**最大输出 token**，以及**文本**和**图片**输入类型。
 
 Token 数量接受正整数与 K / M 写法，例如 `256K`、`1M`、`1.5M`，分别代表 256000、1000000、1500000。输出上限不得超过上下文窗口；从目录初次载入时，超过窗口的输出上限会缩减到窗口大小。未指定输出上限时，后端使用 8192。
 
@@ -47,7 +47,7 @@ Token 数量接受正整数与 K / M 写法，例如 `256K`、`1M`、`1.5M`，�
 
 ### Chat / Work / Study 默认模型
 
-在 **Settings → Models** 顶部的“各模式默认模型”中，分别选择 Chat、Work、Study 的 **Provider** 与 **Model**。修改后自动保存；新会话以及开始会话前切换模式时，使用对应默认模型。已有会话保留其已保存模型；会话中仍可通过模型菜单单独修改。
+在**设置 → 模型**顶部的**各模式默认模型**中，分别选择 Chat、Work、Study 的**供应商**与**模型**。修改后自动保存；新会话以及开始会话前切换模式时，使用对应默认模型。已有会话保留其已保存模型；会话中仍可通过模型菜单单独修改。
 
 只可选择已启用的供应商和模型。默认供应商或模型被删除、禁用后，会显示“不可用”，新会话回退到可用选择；不同供应商下相同模型 ID 仍通过 provider/model 组合精确区分。选择“使用当前模型”可清除该模式的固定默认值。
 
@@ -57,15 +57,15 @@ Token 数量接受正整数与 K / M 写法，例如 `256K`、`1M`、`1.5M`，�
 
 ### 模型菜单
 
-点击输入区的模型按钮，在 **Model** 子菜单中按供应商选择模型。即使两个供应商有相同模型 ID，请求仍携带独立的 `provider_id` 与 `model`，准确选中对应地址和密钥。
+点击输入区的模型按钮，在**模型**子菜单中按供应商选择模型。即使两个供应商有相同模型 ID，请求仍携带独立的 `provider_id` 与 `model`，准确选中对应地址和密钥。
 
 每个供应商组内的模型按显示名称升序排列，忽略大小写并按数字自然顺序比较，例如 `gpt-2` 在 `gpt-10` 前；搜索后保持同样顺序。
 
 ![模型菜单升序排列](../../assets/models-ascending-menu.png)
 
-**Effort** 子菜单提供 Off、Low、High、Max；当前选择会保存在本机浏览器或 WebView 偏好中，发送消息时交给后端。
+**推理强度**子菜单提供 Off、Low、High、Max；当前选择会保存在本机浏览器或 WebView 偏好中，发送消息时交给后端。实际支持的等级取决于供应商和模型。
 
-- 内置供应商使用 Harness 同版本协议适配器处理推理等级和原生工具消息。
+- 内置供应商使用对应的原生协议处理推理等级和工具消息。
 - 自定义 OpenAI 兼容接口发送 `reasoning_effort`；Off 为 `none`。DeepSeek 官方地址同时设置 `thinking` 开关。自定义服务必须支持对应参数及等级。
 - 自定义 Anthropic 新版 Claude 使用 adaptive thinking 和 effort；Sonnet 的 Max 映射到其最高支持等级 High。旧版模型使用受输出上限约束的 thinking budget。
 
@@ -85,9 +85,9 @@ Token 数量接受正整数与 K / M 写法，例如 `256K`、`1M`、`1.5M`，�
 
 配置包含供应商 API Key。旧浏览器 `app_providers` 数据会在首次成功连接后迁移，已有同 ID 文件配置优先；原缓存保留为迁移备份。保存失败会返回错误并回滚内存配置，不会显示成功。引擎发送时同步最新供应商配置，使用配置的输出上限与输入类型检查，并按上下文窗口进行后续压缩。
 
-内置供应商运行依赖 **Node.js 22+**。开发和生产构建都会生成 `dist-runtime/provider-runtime.mjs`，Tauri 将其打包到 `runtime` 资源目录。自定义 OpenAI / Anthropic 接口继续由 Rust 直接请求。使用云平台环境认证的供应商还需要该平台的有效环境凭据；目录存在不代表账号自动获得模型权限。
+内置供应商由 Rust 直接请求，不需要另外安装 Node.js。协议不受支持时会报错，不会启动 Node.js 进程代发。使用云平台环境认证的供应商还需要该平台的有效环境凭据；目录存在不代表账号自动获得模型权限。
 
-开发浏览器连接方法见[浏览器调试](../development/browser.md)。验证范围与截图见[供应商功能验证](../development/providers-verification.md)。
+开发浏览器连接方法见[浏览器调试](../development/browser.md)。
 
 ## 流式请求超时
 
