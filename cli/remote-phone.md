@@ -12,7 +12,7 @@
 - **Remote 服务器**：默认是 Remote 作者提供的 `dsh.r2049.cn`，负责登录账号、让手机找到你的电脑。手机和电脑之间的内容是端到端加密的，服务器读不到你的对话和代码。
 - **你的手机**：安装 Remote 的 Android 客户端，用同一个账号登录。
 
-Remote 原本是给 OpenAI Codex 用的，它会执行 `codex app-server` 来驱动 Codex。dcl 提供了一个兼容的 [`dcl app-server`](./app-server.md)，所以只要告诉 Remote“把 codex 换成 dcl”，手机上看到和操作的就是 dcl。
+Remote 的 CodeX 工作区会启动配置的程序并传入 `app-server` 参数。将程序指定为 `dcl` 后，主机用 [`dcl app-server`](./app-server.md) 支持的协议子集处理请求。它不是镜像现有的终端界面，也不等于支持全部 Codex 功能。
 
 ## 准备
 
@@ -26,14 +26,14 @@ Remote 原本是给 OpenAI Codex 用的，它会执行 `codex app-server` 来驱
 在电脑的终端里依次运行：
 
 ```bash
-dcl -p "你好，回复一句话即可"
+dcl --version
 dcl app-server --help
-which dcl
+command -v dcl
 ```
 
-- 第一条应该得到模型的回复。如果没有，先按[首次启动](./first-run.md)配置模型。
+- 第一条显示已安装版本，不会调用模型。再用普通 `dcl` 会话确认[模型已配置](./first-run.md)。
 - 第二条应该显示 `Serve the Codex app-server protocol ...`。如果提示没有这个命令，说明 dcl 版本太旧，请更新。
-- 第三条显示 dcl 的完整路径，例如 `/usr/local/bin/dcl`，记下来，第 3 步要用。
+- 第三条用来找 dcl 的完整路径。若显示别名或函数，先找到真正的可执行文件，第 3 步要用。
 
 ## 第 2 步：在电脑上安装 Remote 主机
 
@@ -44,13 +44,7 @@ which dcl
 - 安装 Remote 主机，并用授权码把这台电脑绑定到你的账号；
 - 注册一个开机自动启动的系统服务 `ds-harness-remote-web`。
 
-注意：Linux 的安装脚本要求 root 权限，主机服务以 root 身份运行。这意味着由它启动的 dcl 也以 root 身份运行，读取的是 root 用户的 dcl 配置，而不是你平时用户的配置。所以还要以 root 身份配置一次模型：
-
-```bash
-sudo -H dcl -p "你好，回复一句话即可"
-```
-
-如果出现首次启动引导，按提示选择提供商、填写 API Key；能得到回复就说明配置好了。
+**先评估权限再安装**：Linux 一键安装脚本要求 root，系统服务和它启动的 dcl 也以 root 运行。只在专用、可信的环境中使用，先检查安装脚本。主机使用服务账号的数据目录，不一定能看到普通用户的模型。请在服务账号的环境下按[首次启动](./first-run.md)配置并验证模型，而不是用 `-p` 等待交互引导。
 
 **macOS**：先安装 DeepSeek Harness 桌面版（或命令行版 `dsh`），再运行官方安装命令，或在桌面版的 **扩展 / 插件管理** 中从 npm 安装 `ds-harness-remote`。安装后在桌面版侧边栏的 **Remote** 入口登录同一个账号。
 
@@ -60,12 +54,9 @@ sudo -H dcl -p "你好，回复一句话即可"
 
 Remote 的设置界面里不能修改 Codex 的启动程序，需要编辑一个配置文件。
 
-1. 找到配置文件。它在 Remote 主机的配置目录 `profiles/<配置名>/cordis.patch.yml`：
-   - Linux 一键安装：`/root/.dsh/profiles/web/cordis.patch.yml`。
-   - 自己以普通用户运行 `dsh --profile web` 时：`~/.dsh/profiles/web/cordis.patch.yml`。
-   - macOS 桌面版：配置名为 `desktop`，一般是 `~/.dsh/profiles/desktop/cordis.patch.yml`（这个位置尚未在 macOS 上实测）。不确定时运行 `ls ~/.dsh/profiles` 查看有哪些配置名。
+1. 在 Remote 主机实际使用的 `DSH_HOME` 下找到 `profiles/<配置名>/cordis.patch.yml`。Linux 一键安装用服务账号的目录；自己运行 `dsh --profile web` 时用当前账号的目录。独立 CLI 默认配置名为 `web`，macOS 桌面版为 `desktop`。自定义安装以实际 profile 为准。
 
-2. 用文本编辑器打开它（Linux 一键安装的文件属于 root，例如 `sudo nano /root/.dsh/profiles/web/cordis.patch.yml`），在末尾加上下面这段。把 `binary` 后面的路径换成第 1 步 `which dcl` 显示的路径：
+2. 先备份，再用文本编辑器打开它。若已有 `- id: ds-harness-remote`，只合并其中的 `codex` 配置，保留其他设置；没有时再添加下面这段。把 `binary` 换成服务账号能执行的 dcl 绝对路径：
 
    ```yaml
    - id: ds-harness-remote
@@ -75,12 +66,11 @@ Remote 的设置界面里不能修改 Codex 的启动程序，需要编辑一个
        serverUrl: https://dsh.r2049.cn
        codex:
          enabled: true
-         binary: /usr/local/bin/dcl
+         binary: /path/to/dcl
    ```
 
    - 每行开头的空格要保持原样，YAML 靠缩进区分层级，不能用 Tab。
-   - 文件里以 `#` 开头的是说明文字，可以保留。如果文件里已经有一段 `- id: ds-harness-remote`，不要再加第二段，而是在原来那段里修改或补上 `codex` 这几行。
-   - 这一段会整体替换 Remote 插件的设置，所以 `enabled`、`role`、`serverUrl` 也要写上。如果你用的是自己搭建的 Remote 服务器，把 `serverUrl` 换成你的服务器地址。
+   - 保留 `enabled`、`role` 和 `serverUrl`，自建服务器要换成自己的地址。
 
 3. 重启 Remote 主机，让配置生效：
    - Linux 一键安装：`sudo systemctl restart ds-harness-remote-web.service`
@@ -99,19 +89,18 @@ Remote 的设置界面里不能修改 Codex 的启动程序，需要编辑一个
    用Bash工具执行 echo hi，然后简短回复
    ```
 
-   第一条消息需要等几秒：电脑要先启动 dcl。之后同一个会话里的消息会快很多。
+   首条消息可能需要等待主机启动 dcl。
 
 看到命令卡片和回复，就说明全部配置成功了。
 
 ## 日常使用
 
-- **确认操作**：默认的审批模式下，dcl 和在电脑上的[自动模式](./auto-mode.md)一样，普通的读写文件和命令直接执行，只有危险命令、修改 `.git` 等受保护位置、访问本机或内网地址时，手机上才弹出请求。没有配置自动模式分类器时，第一次访问某个网站也会询问。
-  - 点“允许”只放行这一次；选“本会话允许”后，同一个网站或同一条简单命令在这个会话里不再询问（带管道、重定向等的复杂命令每次都会询问）。修改文件的请求每次都会询问，因为它们通常涉及 `.git` 这类受保护的位置。
-  - 也可以在会话里把审批模式改为不需要确认，这时 dcl 会直接执行，请只在你信任的项目里这样做。
-- **中途停止**：点停止按钮，当前这一轮马上结束，你发的消息会保留，之后可以接着在同一个会话里说话。
+- **确认操作**：默认工作区预设发送 `on-request`，对应 dcl 的[自动模式](./auto-mode.md)。普通文件读写、低风险命令和标准端口的公网 HTTPS 请求通常直接执行；危险命令、受保护路径和内网请求仍可能要求审批。选择会话授权也不一定能记住，具体见[协议的审批规则](./app-server.md)。
+- **完全访问**：Remote 的 `danger-full-access` 预设会同时请求 `never` 和关闭命令沙箱。尤其是 root 服务，不要把它当成仅少弹几次确认。
+- **中途停止**：点停止按钮请求中断当前回合，等结束后可继续会话。已执行的文件修改不会回滚。
 - **选模型**：手机上的模型列表来自电脑上 dcl 已经配置好的模型，名称形如 `deepseek::deepseek-flash`。要增加模型，在电脑上用 `dcl config` 配置。
-- **在电脑上接着做**：手机上的每个会话都是一个普通的 dcl 会话，回到电脑前可以用 `dcl --resume` 或 Desktop 打开继续。反过来，电脑上的旧会话也会出现在手机的会话列表里。
-- **耗电和资源**：每个最近用过的会话在电脑上对应一个 dcl 进程，闲置 10 分钟后自动退出。
+- **在电脑上接着做**：在相同数据目录和工作区里用 `/resume` 查找会话，用 `dcl --resume 会话ID` 或 Desktop 继续。不要同时在两个进程里写入同一个会话。手机端能看到的历史还受 Remote 工作区范围限制。
+- **耗电和资源**：会话使用的 dcl 子进程空闲 10 分钟后会回收，不等于整个 Remote 主机或 `app-server` 退出。
 
 ## 常见问题
 
@@ -122,13 +111,13 @@ Remote 的设置界面里不能修改 Codex 的启动程序，需要编辑一个
 
 **能看到电脑，但发消息后一直没有回复**
 
-- 多数情况是主机启动的 dcl 没有配置好模型。Linux 一键安装时，用 `sudo -H dcl -p "你好"` 检查 root 用户下 dcl 能否回复，见第 2 步。
+- 在主机服务实际使用的账号和数据目录下检查模型配置，见第 2 步。
 - 检查第 3 步的 `binary` 路径是否正确：在终端运行这个路径加 `app-server --help`，应该有输出。
 - 改完配置后是否重启了 Remote 主机。
 
 **回复里显示的是 Codex 而不是 dcl**
 
-只是名字沿用了 Codex。只要第 3 步的配置生效，实际干活的就是 dcl。可以问一句“你是谁”，或在电脑上用 `dcl --resume` 找到这个会话来确认。
+工作区沿用 CodeX 名称。核对主机实际启动程序的路径和参数，再用相同数据目录下的 `/resume` 检查刚才的会话。模型自报的名称不能证明运行的是哪个程序。
 
 **会不会不安全？**
 
