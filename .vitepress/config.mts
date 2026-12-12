@@ -11,7 +11,7 @@ export default defineConfig({
   description: 'DeepSeek Code 文档：Desktop 桌面客户端（dcd）与 CLI 命令行（dcl）的安装、配置、使用、开发与维护。',
   base,
   vite: { publicDir: 'assets' },
-  srcExclude: ['README.md'],
+  srcExclude: ['README.md', 'CONTRIBUTING.md', '.agents/**'],
   lastUpdated: false,
   themeConfig: {
     logo: '/logo.svg',
