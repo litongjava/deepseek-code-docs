@@ -1,271 +1,171 @@
 # 交互界面与快捷键
 
-直接运行 `dcl` 进入交互模式。普通对话显示在终端中；滚轮或翻页键可打开历史视图，输入框保持在底部。跨轮对话和调整窗口尺寸前的记录都可以回看。关闭终端窗口或断开终端连接时，交互式 dcl 随之退出。
-
-和 Claude Code 一样，dcl 接管鼠标点击：点击折叠的工具结果（`… +N lines`）或修改摘要（`Updated path (+7 -0)`）会在原位置展开，再点一次收起，见[工具调用](./tool-calls.md)。双击工具标题复制完整指令，双击结果正文复制该工具的完整结果；双击用户消息复制消息内容。拖选文字后松开鼠标即可复制；选区保留时输入框上方内容区的右下角按应用语言显示 `按 c 复制` 或 `Press c to copy`。右击或按 `c` 会复制当前选区、取消选中，并在同一位置显示复制结果；按住 `Shift` 拖动则使用终端自身的选择功能。
-
-如果希望每次调用默认只占一行，在输入框执行 `/config tool-display compact`。点击工具标题即可展开，点击 `Read` 的标题可预览文件内容。白底墨水屏可单独启用 `/config color-scheme e-ink`，让原本接近白色的工具文字使用终端前景色。示例见[紧凑工具记录](./tool-calls.md#紧凑工具记录)。
-
-启动时先显示三行标题：版本、当前模型、工作目录（家目录缩写为 `~`）。会话 ID 用 `/status` 查看。
-
-这三行也称为**欢迎区**。首次发送消息时，欢迎区保持原位，输入框继续固定在底部。使用 `/plan <任务>`、先输入 `/plan` 再提问，以及请求完成或连接失败后，采用相同布局。欢迎区仍在屏幕内时，调整窗口大小或从 Compact 返回普通视图会保留它；内容超过屏幕后，欢迎区随记录正常滚出。
-
-普通视图和 `Alt+M` Compact 视图中，相邻内容块之间保留一行空行。在默认工具布局中，`Running…` 显示在对应工具的标题下；多个工具同时运行时，各自的状态与思考段分开显示。已发送的用户消息上下各有一条横线，横线外侧各留一行空行；运行中队列送达、历史恢复和点击展开采用相同格式。调整终端宽度后，横线与正文重新排版。尚未送达的队列预览保持独立显示。
-
-运行中或空闲时，在内容区域按住鼠标拖到上、下边缘会自动滚动，可以跨屏选择；按住鼠标时滚动滚轮也会延伸选区。在底部输入框或状态栏内直接拖选则保持原地选择，不会触发内容区边缘滚屏。松开鼠标后复制所选文字，选区高亮保持，输入框上方内容区的右下角按应用语言提示 `按 c 复制` 或 `Press c to copy`；右击或按 `c` 会复制并取消选中，并在同一位置显示复制结果。轻微移动鼠标不会取消选中。选区保留期间暂缓显示后续输出，后台请求继续执行，主动点击、输入或滚动后恢复显示。
-
-## 复制与 tmux/SSH
-
-鼠标选择、双击工具标题或结果、双击用户消息以及 `/copy` 使用同一条复制路径：
-
-- 本地终端优先写入系统剪贴板；系统剪贴板工具不可用时回退到 OSC 52；
-- 在 tmux 中优先写入 tmux buffer，并由 `tmux load-buffer -w` 尝试转发到外层终端；
-- 通过 SSH 运行且没有 tmux 时优先使用 OSC 52，避免只写入远端机器的剪贴板。
-
-在 tmux 中使用拖动选择和右击复制前，需要让 tmux 把鼠标事件交给 dcl：
-
-```bash
-tmux set -g mouse on
-# 需要长期生效时写入 ~/.tmux.conf
-```
-
-外层终端还需要支持 OSC 52，文字才能进入本地系统剪贴板；不支持时文字仍会写入 tmux buffer，可用 tmux 的粘贴快捷键（默认先按 `Ctrl+B`，再按 `]`）取回，或按住 `Shift` 拖动使用终端自身的选择和复制。没有选区时右击不会复制。
-
-右击或按 `c` 复制成功后选区高亮会消失，输入框上方内容区的右下角显示复制结果，约 2 秒后自动消失，按任意键也会立即消失。提示跟随应用语言：中文为 `按 c 复制` / `已复制 N 个字符` / `复制失败`，英文为 `Press c to copy` / `Copied N characters` / `Copy failed`；语言来自 `config.json` 的 `language` 或系统 locale，CLI 目前提供中/英，其他语言回退英文。提示只绘制文字，不使用背景色。底部状态栏始终保留默认显示。`Ctrl+O` 全页记录和文件差异页使用各自页脚显示 `Copied N characters to clipboard`。
-
-选区保留时按 `c` 是复制快捷键，不会把 `c` 输入到提示词；没有选区时 `c` 仍正常输入。需要输入 `c` 时先按任意键取消选区即可。
+在项目目录运行 `dcl`。在底部输入框提问，按 `Enter` 发送。空输入框按 `?` 看当前界面的快捷键，输入 `/` 查命令。要查某个操作，可直接看[快捷键](#快捷键)或[斜杠命令索引](#常用斜杠命令)。
 
 ## 启动时的确认
 
-和 Claude Code 一样，第一次在某个目录交互启动时，dcl 先问你是否信任这个目录（`Is this a project you created or one you trust?`），选 `Yes, I trust this folder` 才会加载项目设置和 hooks 并开始会话，选 `No, exit` 直接退出。信任一个目录也包括它的子目录。第一次以 `bypass` 权限模式启动时，还会要求确认一次 Bypass Permissions 的警告（`--full-access` 有自己单独的警告）。两个回答都保存在[数据目录](./data-directory.md)的 `startup-prompts.json` 中；`-p`、管道输入和 SDK 不会询问。
+首次在不受信任的目录交互启动时，看到 `Is this a project you created or one you trust?`，先检查项目的设置和 hooks。选 `Yes, I trust this folder` 信任该目录及子目录，选 `No, exit` 退出。以 `bypass` 启动不再单独问目录信任，接受警告也会信任目录。Full Access 有独立警告，接受后也记为接受 bypass。选择保存在[数据目录](./data-directory.md)的 `config/startup-prompts.json`。`-p`、管道和 SDK 不弹这个菜单。
+
+欢迎区显示版本、当前模型和工作目录（家目录缩写为 `~`），会话 ID 见 `/status`。第一条提示词发出后，dcl 会额外发一次短模型请求，为终端窗口生成话题标题，替换 `✳ DeepSeek Code`。退出时清空标题。关闭终端会退出交互前端；想保留当前执行，请先用 `/background` 分离。
 
 ## 输入框
 
-```text
-──────────────────────────────────────────────
-❯ 修复登录页的样式问题
-──────────────────────────────────────────────
-? for shortcuts
-```
-
-- 输入框上下各有一条分隔线。
-- 下面一行和 Claude Code 一样：默认的 ask 模式显示 `? for shortcuts`，其他[权限模式](./permissions.md)显示带颜色的标签，例如 `⏵⏵ accept edits on (shift+tab to cycle)`、`⏸ plan mode on (shift+tab to cycle)`、`⏵⏵ bypass permissions on (shift+tab to cycle)`（红色）。右侧显示当前模型和 effort，例如 `deepseek-flash · ● high`。
-- 在空输入框里按 `?`，和 Claude Code 一样在输入框下方分三列显示快捷键，代替提示行；再按 `?` 或按其他键关闭。
-- 提交后，提示词连同上下两条分隔线一起保留在对话记录里，方便回看自己问过什么。
-- 输入 `/` 会在输入框上方弹出斜杠命令列表，下方仍显示模式提示行：按名称字母顺序，一次显示 5 条，每条一行（过长的说明以 `…` 截断）；继续输入时和 Claude Code 一样排序：名称以输入开头的在前（名称短的优先，例如 `/co` 依次是 `/copy`、`/color`、`/config`），然后是名称中某个单词以输入开头的（`/mo` 匹配 `/auto-mode-setup`）、名称包含输入的、按顺序包含这些字母的，最后是说明包含输入的；都不匹配时显示 `No commands match "/xx"`。`↑` `↓` 选择，`Tab` 补全。
-- 长输入在单词之间换行，续行缩进两格。提交后的长指令显示前两行及展开提示；点击进入可滚动的完整记录，再点击该消息可收起。顶部固定的最新用户问题也可点击查看全文；普通视图中在欢迎区滚出后显示，Alt+M Compact 和向上滚动历史时也保留，恢复会话后从该会话记录中还原。历史视图会为固定栏预留一行，`Ctrl+Home` 仍能看到最早的消息。
-- 已发送的用户消息使用终端默认前景色和背景色，跟随终端的深浅配色与水墨屏高对比设置；普通视图、Compact、历史展开和重绘保持一致，不固定为浅色文字。
-- 历史视图中用滚轮或 `PageUp` / `PageDown` 浏览。翻页键每次移动消息可视高度的 4/5，保留约 1/5 上下文；终端按整行取整，至少移动一行，调整窗口后重新计算。普通视图、执行中、紧凑视图、子代理记录与工具详情使用相同规则。`Ctrl+Home` 回到开头，`Ctrl+End` 或 `Esc` 返回输入。展开的长指令可以滚动到最后一行。
-- 历史视图没有停在最底部时，最后一行居中显示灰色的 `Jump to bottom (Ctrl+End) ↓`；向上浏览后又有新消息时改为 `1 new message (Ctrl+End) ↓` 或 `N new messages (Ctrl+End) ↓`。提示、工具调用和两者之间的一段回答各算一条消息，已开始输出的回答继续输出不再计数。回到底部后计数清零。
-- 一轮执行结束时，如果正在向上浏览，视图停留在原位置，不会自动跳到底部；按 `Ctrl+End` 查看最新内容。
-- 一轮结束后，输入框里可能出现灰色的[建议补全](./suggestions.md)，按 `Tab` 接受。
-
-## 运行中
-
-模型工作时，底部是这样的：
-
-```text
-✢ Simmering… (8s · ↓ 1.3k tokens · thinking)
-  ⎿  Tip: /status shows the session, model, permission mode and servers in use
-──────────────────────────────────────────────
-❯
-──────────────────────────────────────────────
-esc to interrupt                deepseek-flash · ● high · ~/code/app
-```
-
-**状态行**：
-- 开头的符号是动画；后面是本轮随机选的动词，运行工具时显示 `Working…`，工作区用 `○ #1 Bash(npm test)` 表示调用仍在运行。调用返回后，标题变为 `● #1 Bash(npm test)`；失败、拒绝、中断或命令转入后台时也用实心圆。默认和紧凑工具布局使用相同的标记。实时编辑器不可用时，终端保留开始时的 `○` 行，调用返回后另起一行显示 `●`；MCP 完成行显示实际执行的参数。`Ctrl+O` 保留打开时的调用状态，按 `[` 打印的也是这份记录。若紧凑工具布局中的非 shell 标题或默认工具布局中的 MCP 标题已滚入终端模拟器的历史缓冲区，旧行可能保留空心圆，可重新打开 `Ctrl+O` 查看当前状态。见[工具调用](./tool-calls.md)。
-- 括号里依次是：已用时间、本轮输出的 token 数（`↓`），以及模型是否正在思考。
-
-**提示行**：轮换显示的小技巧，见[运行提示](./tips.md)。
-
-**窗口标题**：和 Claude Code 一样，启动后终端窗口标题为 `✳ DeepSeek Code`；发送第一条提示词后，dcl 在后台让模型用几个词概括话题，下一次出现输入框时标题改为 `✳ 话题`；退出时清空。这会多发一次很短的模型请求。
-
-**底部**：运行中在模式标签后面追加 `· esc to interrupt`；ask 模式只显示 `esc to interrupt`。右侧是模型、effort 和会话的工作目录；终端较窄时只显示目录名，再窄只显示模型。输入框和底部始终固定在屏幕最下面几行，输出还很少时也是如此；从运行中回到等待输入时输入框原地不动，记录、结束行和输入框之间的间距与等待输入时完全一致。
-
-状态栏末尾的 `4 shells, 2 monitors · ↓ to manage` 表示当前会话有 4 个后台 shell 和 2 个监控任务在运行。数量为零的类别省略，两类都为零时提示消失。宽度足够时，提示与模式、模型等字段同处一行。放不下时，提示排在第二行末尾，优先缩短会话名称。终端极窄时提示也会被裁切，此时仍可输入 `/tasks` 打开列表。
-
-**运行中仍然可以输入**：
-- 直接输入并回车：和 Claude Code 一样，这条消息先显示在工作区下方（`❯ 你的消息`），下面一行是 `⎿  Queued · ctrl+x ctrl+s to send now`，输入框提示 `Press up to edit queued messages`。模型下一次拿到工具结果时就会读到它，并在这一轮里照着调整；记录里它出现在读到的位置，之后的对话也会带上。这一轮没有再调用工具就结束时，它作为下一条提示词执行。
-- 运行中的输入框和空闲时一样可以输入多行，真正分行显示；多行内容中用 `↑`、`↓` 在行间移动光标。
-- 输入框为空时按 `↑`，把还没被模型读到的消息全部取回输入框，可以修改后重发，也可以清空来撤回。`Enter` 发送和 `Tab` 排队的消息都能取回。
-- 没有等待中的消息时，按 `↑` 逐条取回本会话已经发送的内容，包括当前这条消息和斜杠命令。运行中和空闲时的输入框共用这份记录。
-- 以 `/`、`!`、`# ` 开头的输入不会插进这一轮，等这一轮结束后执行。
-- 运行中输入 `/`，弹出的列表只包含运行中就能执行的命令：`/agents`、`/btw`、`/background`、`/copy-session-id`、`/goal`、`/status`、`/subagents`、`/tasks`。
-
-运行中的命令菜单支持 `↑`、`↓` 跨过当前五条可见项继续选择，也可用 `PageUp`、`PageDown` 移动五项；选中项始终保持可见。`/copy-session-id` 将完整会话 ID 复制到系统剪贴板。
-
-空闲或运行中都可输入 `/tasks` 打开[后台任务面板](#background-tasks)。运行中输入 `/tasks list` 可按名称和状态查看后台命令与 Agent。用 `/tasks show ID` 读取最新输出，再次查询可刷新，当前请求继续执行。`/status` 打开独立状态页，包括附着到 Worker 的运行状态。`Ctrl+T` 显示待办列表。
-
-`/background` 分离的是当前请求的终端视图，同一会话仍由原 worker 执行。分离后可用 `/tasks attach ID` 返回；需要独立对话时用 `/clear` 创建新会话。
-- `/btw 问题`：问一个旁支问题，不打断主任务。
-- `/background`：把当前任务转到后台，释放终端。
-
-**长时间运行的命令**：Bash 命令运行超过 3 秒时，命令下方提示 `Ctrl+B to run in background · click to show output`，单击命令可以展开或收起它的最新输出。这时按 `Ctrl+B`，命令转到后台继续运行，记录里显示 `Running in the background (↓ to manage)`，模型接着工作；没有命令在运行时，`Ctrl+B` 仍然是把整个会话转到后台。排队的消息下方提示 `ctrl+x ctrl+s to send now`：按下后正在运行的命令转到后台，模型马上读到这条消息。
-
-**后台命令**：一轮结束后，结束行末尾的 `· 1 shell still running` 表示还有一个后台命令在运行。输入框下方的状态栏分别显示运行中的 shell 和监控任务数量。
-
-**Monitor**：列表里 Monitor 一行显示它的说明和 `running`；`Enter` 打开 `Monitor details`，里面是状态、运行时间、脚本和最新输出，运行中按 `x` 停止。脚本每输出一行，记录里出现一行 `● Monitor event: "说明": 该行内容`，同一 200 毫秒窗口内的多行合成一条；脚本退出、到期、被停止或因一分钟内事件过多而停止时，也会收到最后一条通知，说明原因；退出、到期和停止的通知还带有事件数。显式设置 `max_runtime_ms` 的 Monitor 还会发送 `renewed` 通知，继续运行同一个脚本直到结束或达到总时限，见[内置工具](./tools.md)。模型正在工作时在下一个工具结果之后读到，空闲时自动开始新的一轮。
-
-工具记录中的 `Running in background` 称为**后台任务状态区**。点击状态区会原位展开该命令当前的 stdout、stderr 和状态，再点一次收起；重新展开时读取最新输出。模型运行中、返回输入框后以及紧凑模式中都可使用，查看输出不会停止任务。任务结束后仍能展开最终输出，读取到结束状态后，折叠行也会显示完成、失败或取消状态。
-
-**后台命令结束时**：和 Claude Code 一样显示一行 `● Background command "npm test" completed (exit code 0)`（停止的显示 `was stopped`），并通知模型。模型正在工作时，它在下一个工具结果之后读到；空闲时会自动开始新的一轮，让模型查看结果、继续下一步。正在输入时会等你发送或清空输入后再开始。这类通知不会出现在 `↑` 的历史提示词里。
-
-**`/mcp` 和 `/hooks`**：`/mcp` 列出 [MCP 服务](./mcp.md)及其状态（已连接及工具数、失败原因、已停用），选中一个可以查看工具、重新连接、停用或启用。`/hooks` 是只读菜单：先显示一共配置了多少个 hook，然后列出全部事件及说明，选中事件查看它的 matcher、执行内容和超时。和 Claude Code 一样，`/mcp` 不列出 dcl 自带、未启用也未修改过的预设服务（会注明隐藏了几个）；没有其他服务时显示 `No MCP servers configured`。带参数的 `/mcp list`、`/hooks list` 仍然输出 JSON。
-
-**后台子代理**：和 Claude Code 一样，模型可以让子代理在后台运行（Agent 工具的 `run_in_background`），调用立即返回，记录里显示 `Backgrounded agent (↓ to manage · ctrl+o to expand)`。子代理在独立的会话里运行，沿用当前的提供商、模型和权限模式。运行期间：
-
-- 主回合结束时显示后台 Agent 数量与 `ready for input; completion will notify`，可以立即继续输入；
-- 输入框下方列出 `● main` 和每个运行中的子代理（类型、说明、已用时间、输出 token 数），提示 `↓ to manage`；
-- 输入框下方的子代理面板只展示活跃项，为每个运行中的子代理各留一行，前台、后台都会显示；终端标题的后台标记只统计后台任务。后台任务心跳失联后退出活跃列表，完成、失败或取消后也不再累计计时。失联记录仍可在 `/tasks` 查看，时长停在最后心跳并标注结果未知；心跳恢复后重新显示为活跃任务。
-- 耗时不足一分钟显示 `8s`，不足一小时显示 `2m 8s`，一小时及以上显示 `1h 2m 8s`，主任务状态行、子代理行与任务详情使用同一格式。
-- 运行期间或等待输入时双击 Agent 行，在右侧查看该子代理的执行记录，内容定期刷新；侧栏保留最近 20 条消息及每条消息最近 30 次工具调用，长正文取末尾片段，便于快速查看最近进展；按 `Esc` 关闭，方向键可滚动。
-- 前台子代理执行时，状态行显示 `Waiting for foreground agent`；后台子代理允许主任务继续。面板累计子代理各次请求的输出 token，实时记录与已保存记录按请求 ID 去重。前台流式输出尚未收到精确统计时显示带 `~` 的估算值，精确统计到达后替换；没有输出与统计时显示 `pending`。子代理统计独立于主会话。
-- 页脚显示 `← for agents`：在空输入框按 `←`，提示 `Press ← again to open agents`，再按一次打开任务视图，可以查看或停止（`x`）子代理。
-
-子代理结束时显示 `● Agent "说明" completed`，它的报告写入会话记录，输入框空闲时自动开始新的一轮，让模型查看结果。
-
-恢复会话后会先等待输入：上述后台通知保留在队列里，不自动启动模型。发送 `/continue` 或新的任务消息后恢复正常执行；等待期间也暂停定时任务、异步 Hook 的自动模型唤醒和提示词建议请求。详见[恢复会话](./index.md#常用命令)。
-
-如果另一个进程正在执行当前会话，恢复后进入只读观察并沿用正常会话的富文本渲染（带 `#编号`、`⎿` 摘要、diff 预览、点击展开与 Markdown 块，不重放已渲染历史），输入框保持正常 `❯ ` 提示符并在正上方常驻 `● Read-only · occupied by another worker (...)` 状态行（含当前进行中工具活动；仅状态行或 `Ctrl+O` 记录刷新时原地更新，不关闭已打开的 `/` 补全菜单或历史视图）。普通消息提示“未提交”并保留草稿，`/plan`、`/goal`、`/loop`、`/btw`、`/compact`、MCP 提示和技能也不会发起模型请求；`/status`、`/tasks`、`/resume`、`/clear`、`Ctrl+O` 等本地只读功能照常可用。当前会话的后台任务可用 `/continue` 接回或 `/tasks attach 任务ID` 打开完整视图；执行 `/exit` 或按 `Ctrl+C` 只会离开当前只读视图，不会停止或打断对端 worker 的会话与异步 Hook。占用结束后常驻只读提示消失、输入恢复，观察期间排队的内容不会自动提交。`/resume`、`/branch` 或 `/clear` 切换会话时，已连接的 Remote Control 会断开，旧会话的 `/loop`、草稿和排队提示被丢弃。
-
-如果恢复的会话所绑定的项目目录或 worktree 已从磁盘删除，交互模式会进入**缺失目录只读模式**：提示符变为 `… `，页脚状态显示 `■ read-only · directory missing`（无 `shift+tab to cycle`），模型标签附带 `read-only (directory missing)`，并且不会运行外部状态行脚本或自动刷新工作区 diff。普通消息、`/multiline`、行尾 `\`、`!` 命令、`# ` 笔记及修改类斜杠命令都会被直接拒绝（不进入多行拼接，也不把被拒文本塞回输入框）；`Ctrl+O`、`/history`、`/export`、`/copy`、`/status` 和 `/resume`（默认展开 `[all]` 视图，缺失目录条目带 `[missing]` 标注）照常可用。详见[恢复会话](./index.md#常用命令)。
-
-**`/memory`** 列出用户、项目、本地三份说明文件（位置和大小），选中后打开编辑，也可以查看当前加载的项目说明。
-
-**`/agents` 与 `dcl agents`** 打开同一个 Agent 任务中心，按项目列出当前数据目录里的会话，包括不再运行的历史会话。`Tasks` 是任务名称；`Type` 位于 `Status` 左侧，`main` 表示主会话，`sub` 表示子代理；`Updated` 显示上次更新距今多久。用 `↑`、`↓` 选择任务，右侧 `Task details` 显示所选任务的模型、推理强度、项目和提示词。`Tab` / `Shift+Tab` 在 `All`（全部）、`Needs you`（需要你处理）、`Working`（工作中）、`Ready`（就绪）、`Inactive`（不活跃）之间切换；`g` 切换分组，`Esc` 退出。从 shell 运行 `dcl agents` 并重定向输出时，得到文本列表，不需要操作面板。
-
-项目默认展开，主会话和子代理都缩进显示在所属工程名下。按 `g` 切到平铺视图时，任务行不缩进。点击工程名，或用 `↑` / `↓` 选中工程名再按 `Enter`，可以单独收起 `▾` 或展开 `▸` 该工程。在任务行按 `←` 可直接收起所属工程，在工程名上按 `→` 展开。折叠不影响顶部的任务计数；在同一次打开的面板内切换筛选或分组后，折叠状态会保留。`/subagents` 的工程名操作相同。
-
-选中主会话或子代理后，按 **Enter** 就在当前终端进入它的会话，与 `/resume <会话 ID>` 相同。历史会重新显示；下一条消息发给选中的代理，不会发给原会话，也不会重新执行旧任务。如果另一进程正在执行目标会话，只能观察，不能抢占或发送消息。只想看记录而不切换会话时，按 **空格** 预览，按 `Esc` 回到列表。面板列表、右侧详情与空格预览视图均支持鼠标左键拖动选中文本，松开鼠标自动复制到剪贴板。
-
-要查看可委派的代理**类型定义**而不是会话，使用 `/agents definitions` 或 `dcl agents list`；`/agents model` 和 `dcl agents model` 用于查看或设置各代理类型的默认模型，见[内置工具](./tools.md)。
-
-**需要你回答时**：工具审批在输入框的位置显示选项菜单，用 `↑`/`↓` 和 `Enter` 或数字键选择，见[审批提示](./permissions.md#审批提示)。计划审批等需要输入文字的问题，提示行会高亮显示"↑ Answer the question above"，输入框前缀变成 `Answer ›`。
-
-### 后台任务面板 {#background-tasks}
-
-输入框为空、已在最新一条历史且光标无法再向下移动时，按 `↓` 打开与 `/tasks` 相同的面板。编辑多行草稿、浏览历史或选择补全项时，方向键仍用于原来的导航。
-
-- **选任务**　列表按行显示任务及状态，即使只有一个活动任务也先显示列表。打开时默认选中第一个活动任务，按 `Enter` 即可查看详情。用 `↑`、`↓` 移动选择，选中 `Earlier in this session (N)` 后按 `Enter` 展开或收起历史任务。`Esc` 关闭列表。
-- **读命令和输出**　shell 和 Monitor 的详情显示 `Status`、`Runtime`、`Script` 和 `Output`。列表中的标题最多显示 50 列，超出部分显示为 `…`，详情中的 `Script` 会完整换行，续行与命令首列对齐。用 `↑`、`↓` 滚动，`Page Up`、`Page Down` 翻页。查看详情后，模型仍会收到任务的完成通知。
-- **返回、关闭或停止**　详情中按 `←` 返回列表并保留选中的任务；按 `Esc`、`Enter` 或空格关闭面板。选中仍在运行的任务时，列表和详情都支持按 `x` 停止。状态刷新为已完成后，详情中的 `x to stop` 提示消失。
+- 输入框固定在底部。下方显示[权限模式](./permissions.md)、模型、思考等级和工作目录；`ask` 空闲时显示 `? for shortcuts`，运行中显示 `esc to interrupt`。窗口变窄会缩短目录或省略部分字段。
+- `/` 补全每屏 5 项。空查询按名称排列，输入后依次优先匹配名称开头（短名优先）、单词开头、子串、按顺序出现的字符、说明。`↑` / `↓` 选择，`PageUp` / `PageDown` 翻页，`Tab` 补全；没有结果显示 `No commands match`。
+- `@` [引用文件](./file-mentions.md)，行首 `!` [直接执行命令](./shell-mode.md)，行首 `# ` [写项目说明](./memory-notes.md)。后两种不是给模型的普通问题。
+- 长输入自动折行，续行缩进两格。长粘贴只折叠新粘贴的部分，移动光标可展开编辑；粘贴中的换行不提交，另按 `Enter` 才发送全文。图片见[发送图片](./images.md)。
+- 提交后消息上下有分隔线，跟随终端配色和宽度重排。长问题先显示两行，点击展开或收起。欢迎区滚出后顶部固定最近的问题，也可点击看全文；浏览历史、Compact 和恢复会话时仍可查看。
 
 ## 快捷键
 
+以下是对话输入框的默认键位。选择菜单、搜索、审批和选区会先处理自己的按键。
+
 | 按键 | 作用 |
 |---|---|
-| `Enter` | 发送；运行中交给这一轮在下一个工具结果之后读取 |
-| `Ctrl+J` | 换行，空闲和运行中都可用；也可以用 `Alt+Enter`、`Shift+Enter`（终端能区分时），或在行尾输入 `\` 再按 `Enter` |
-| `Esc` / `Ctrl+C` | 中断当前这一轮，已有的对话保留 |
-| `Shift+Tab` | 切换权限模式：ask → accept-edits → plan → bypass → auto（已配置才有），见[权限模式](./permissions.md#权限模式) |
-| `Ctrl+O` | 打开整个会话的详细记录，见[工具调用](./tool-calls.md) |
-| `Ctrl+T` | 显示或隐藏待办列表（☒ 已完成，☐ 未完成，进行中的加粗），运行中也可用 |
-| `Alt+P` | 打开模型选择（同 `/model`），`←`/`→` 调整 effort |
-| `↑` / `↓` | 浏览历史提示词，输入框上边框内同步显示位置提示（如 `── History 84/100 ──`） |
-| `Ctrl+R` | 搜索历史提示词 |
-| `Tab` / `→` | 接受建议补全（输入框为空时） |
-| `Ctrl+U` / `Ctrl+K` | 删除光标前 / 后的内容；之后下方提示 `Ctrl+Y to paste deleted text` |
-| `Ctrl+Y` | 粘贴最近一次删除的内容 |
-| `Ctrl+_` | 撤销输入框里的上一次修改 |
-| `Ctrl+G` | 用 `$VISUAL`、`$EDITOR` 或 `vi` 编辑当前输入；多行输入时下方会提示 |
-| `Ctrl+S` | 暂存当前输入（提示 `› stashed`），发送下一条提示词后自动恢复（提示 `Draft restored`）；输入框为空时再按一次直接取回 |
-| `Ctrl+Z` | 挂起到 shell，`fg` 回来（Windows 不支持） |
-| `Ctrl+L` | 清理底部界面 |
-| `Ctrl+D` | 输入框为空时退出；退出后提示 `Resume this session with: dcl --resume 会话ID` |
-| `Esc` `Esc` | 输入框有内容时：清空（第一次按下提示 `Esc again to clear`）；为空时：[回退](./rewind.md) |
-| `?` | 输入框为空时：显示或关闭快捷键面板 |
-| `@` | 补全项目文件，见[`@` 引用文件](./file-mentions.md) |
-| `Ctrl+V` | 粘贴剪贴板中的图片，没有图片时粘贴文字；`Alt+V` 同样粘贴图片，见[图片](./images.md) |
+| `Enter` | 发送；运行中插话，回答菜单中确认 |
+| `Ctrl+J`、`Alt+Enter`、`Shift+Enter`、行尾 `\` 再按 `Enter` | 换行，运行中也可用；部分终端无法区分 `Shift+Enter` |
+| `←` / `→`、`Backspace` / `Delete` | 左右移动、删除光标前后字符 |
+| `Home` / `End`、`Ctrl+A` / `Ctrl+E` | 移到输入开头 / 末尾 |
+| `↑` / `↓` | 多行中上下移动；浏览提示词历史时上边框显示 `History 84/100` 一类的位置提示 |
+| `Ctrl+R` | 空闲时搜索历史提示词：输入关键词，`Backspace` 修改，`Enter` 或 `Esc` 结束。运行中则先输入关键词，再按 `Ctrl+R` 用当前草稿向前查找，连续按查更早的匹配 |
+| `Tab` / `→` | 空输入框接受灰色[建议补全](./suggestions.md)；运行中有普通草稿时 `Tab` 排队 |
+| `Ctrl+U` / `Ctrl+K`、`Ctrl+Y` | 删到输入开头 / 末尾；粘贴最近一次删掉的文字 |
+| `Ctrl+_` | 撤销一次输入修改；也识别 `Ctrl+7`、`Ctrl+/`、`Ctrl+-`，取决于终端编码 |
+| `Ctrl+G` | 用 `$VISUAL`、`$EDITOR` 或 `vi` 编辑输入 |
+| `Ctrl+S` | 暂存草稿（`stashed`）；下一条发出后自动恢复（`Draft restored`），也可在空输入框再按一次取回 |
+| `Ctrl+V` / `Alt+V` | 粘贴图片，无图片时粘贴文字 |
+| `Esc` `Esc` | 空闲时清空草稿（先提示 `Esc again to clear`）；空输入框[回退](./rewind.md)。[vim 模式](./vim-mode.md)有自己的 `Esc` 行为 |
+| `Esc` / `Ctrl+C` | 中断当前回合，保留已有对话 |
+| `Ctrl+D` | 空输入框退出；运行中还会请求中断。退出提示给出 `dcl --resume 会话ID` |
+| `Ctrl+Z`、`Ctrl+L` | Unix 挂起，回到 Shell 用 `fg` 恢复；`Ctrl+L` 清屏重绘 |
+| `Shift+Tab` | [轮换权限模式](./permissions.md#权限模式)，不必清空草稿 |
+| `Alt+P` | 空闲时打开 `/model`，`←` / `→` 调整思考等级 |
+| `Alt+>` / `Alt+<`（或 `Alt+.` / `Alt+,`） | 提高 / 降低思考等级，空闲和运行中均可用，不改草稿 |
+| `Ctrl+O`、`Alt+M` | 查看[详细记录及其按键](./tool-calls.md#展开全部详情-ctrl-o)；切换连续工具调用的分组，不改变单个工具的显示设置 |
+| `Ctrl+T` | 显示或隐藏待办（☒ 已完成，☐ 未完成，进行中加粗） |
+| `Ctrl+B`、`Ctrl+X` 后 `Ctrl+S` | 运行中将命令或会话转入后台；后一个组合立即送达插话，见下文 |
+| `Ctrl+Y` / `Ctrl+N` | 有目标建议待确认时，接受 / 拒绝建议，而不是粘贴 |
+| `Alt+←` / `Alt+→` | 切换上一个 / 下一个[子代理消息视图](#切换子代理消息视图)，保留草稿 |
 
-回合进行中按一次 `Ctrl+C` 即可请求取消，包括代理正在启动、终端正在处理工具输出或前台正在等待 Worker 的时候。dcl 会等待取消收尾，再恢复输入。在 Unix 上，收到 `SIGTERM` 或 `SIGHUP` 时，前台从首次中断或终止请求起最多等待约五秒，然后退出。如果取消操作遇到数据库锁，即使终端输出受阻，前台也会把已知的锁错误和中断原因写入任务的 `stderr.log`。Worker 只有在前台接入任务并确认后才会为这条提示发起模型请求。如果接入前提交超时或前台退出，即使 Worker 稍后恢复，这条提示也不会自动执行。如果任务已经创建，但前台在确认启动前断开，Worker 会结束这条任务。之后可用 `dcl --resume <会话 ID>` 恢复会话并提交新提示。
+思考等级依次为 `default`、`off`、`low`、`medium`、`high`、`xhigh`、`max`，到边界不再变化。可用等级取决于模型。快捷键就地更新状态栏，与在 `/model` 中确认一样，下一轮和新会话沿用选择。`/effort` 查看，`/effort default` 恢复模型默认值。
 
-输入框的特殊前缀：
+### 自定义按键
 
-| 前缀 | 作用 |
-|---|---|
-| `!` | 直接运行 Shell 命令，见[`!` 命令模式](./shell-mode.md) |
-| `# ` | 写入项目说明，见[`#` 写入项目说明](./memory-notes.md) |
-| `/` | 斜杠命令 |
+运行 `/keybindings` 创建或编辑数据目录的 `config/keybindings.json`，保存退出后校验，下次出现输入框时生效。例如用 `F2` 换行、连续按两键移到末尾：
 
-`/vim` 可以切换到 vim 风格的编辑，见[vim 模式](./vim-mode.md)。
+```json
+{
+  "bindings": [
+    { "context": "Chat", "bindings": { "f2": "chat:newline", "ctrl+x k": "input:lineEnd" } }
+  ]
+}
+```
 
-快捷键可以在数据目录的 `config/keybindings.json` 中自定义。
+`Chat` 优先于 `Global`，同一范围后写覆盖先写，值为 `null` 时吞掉按键。文件最多 256 KiB，最多 32 组、256 个绑定。每项一个按键或用空格分开的两个按键，第二键须在 1 秒内按下。`Ctrl+C` 和 `Ctrl+D` 保留，不能改绑。
 
-## 常用斜杠命令
+修饰键用 `+` 连接：`ctrl`（`control`）、`alt`（`meta`、`option`）、`shift`、`cmd`（`super`、`win`）。主键可用单字符、`f1`–`f24`、`enter`（`return`）、`esc`（`escape`）、`tab`、`space`、`backspace`、`delete`（`del`）、`up`、`down`、`left`、`right`、`home`、`end`、`pageup`、`pagedown`。
 
-| 命令 | 作用 |
-|---|---|
-| `/help` | 命令说明 |
-| `/status` | 当前会话和服务状态，见[状态查看](./status.md) |
-| `/provider`、`/model`、`/test` | 提供商和模型，见[模型与提供商](./providers.md) |
-| `/init` | 扫描当前代码库并生成仓库根目录的 `AGENTS.md`（已存在且未带额外说明时直接跳过，不覆盖） |
-| `/plan 任务` | 进入[计划模式](./plan-mode.md) |
-| `/lsp` | [语言服务器](./lsp.md) |
-| `/loop` | 定时重复一条提示词，或让模型自定节奏，见[定时任务与循环](./scheduling.md) |
-| `/workflows` | 查看和停止[工作流](./workflows.md) |
-| `/deep-research 问题` | [联网深度研究](./web-search.md#deep-research) |
-| `/compact` | 压缩上下文，完整记录仍保留在存档里，见[上下文用量与费用](./context-and-cost.md) |
-| `/usage`、`/cost` | 本次会话的 token 用量和费用 |
-| `/copy` | 复制模型最近一条回答，`/copy 2` 复制倒数第 2 条。和 Claude Code 一样，同时写入系统临时目录下的 `deepseek-code/response.md`；没有系统剪贴板工具时通过终端（OSC 52）复制 |
-| `/favorite` | 把当前会话最近一条助手回复的 Markdown 正文写入 `<data-dir>/knowledge/favorites/<标题>.md`。模型根据这条回复生成文件名，成功后显示 `saved to <实际路径>`；同名收藏不会覆盖旧文件 |
-| `/export` | 导出整个对话：选择复制到剪贴板或保存为文件；`/export 文件名` 直接保存 |
-| `/rewind` | [回退](./rewind.md)代码或对话；别名 `/checkpoint` |
-| `/ide` | 选择要连接的编辑器（列出打开了当前项目的编辑器，最后一项 None 断开）；没有可连接的编辑器时只提示一行。`/ide status` 显示详细状态 |
-| `/terminal-setup` | 说明如何在提示词里换行：任何终端都可以用 `Ctrl+J`、`\` + `Enter` 或 `Alt+Enter`；终端能区分时 `Shift+Enter` 也可以 |
-| `/code-review`、`/security-review` | 启用对应技能后可用，见[代码审查与安全审查](./code-review.md) |
-| `/vim` | 切换 [vim 模式](./vim-mode.md) |
-| `/rename 名称` | 给会话命名 |
-| `/clear` | 开始新的对话；别名 `/new`、`/reset` |
-| `/restart` | 重启 dcl，重新加载配置和二进制，恢复当前会话并等待输入 |
-| `/restart --continue` | 重启并恢复当前会话，然后自动执行一次 `/continue`，无需再按键；只对本次重启生效 |
-| `/config` | 设置对话框；别名 `/settings` |
-| `/exit` | 退出，并提示用 `dcl --resume 会话ID` 恢复；在被其他 worker 占用的只读观察视图中执行时仅离开当前视图，不会停止对端正在运行的会话 |
+可绑定的动作只有以下这些，不是所有内置快捷键都能当作动作名：
 
-旧版的 `/radio`、`/stickers`、`/mobile` 和 `/release-notes` 已移除。
+- 对话：`chat:cycleMode`、`chat:submit`、`chat:newline`、`chat:cancel`。
+- 应用：`app:interrupt`、`app:exit`、`app:toggleTranscript`、`app:redraw`。
+- 历史：`history:previous`、`history:next`、`history:search`。
+- 编辑：`input:lineStart`、`input:lineEnd`、`input:backwardChar`、`input:forwardChar`、`input:deleteBackward`、`input:deleteForward`、`input:killToStart`、`input:killToEnd`。
 
-`/resume [ID]` 恢复历史并等待输入；`/continue` 显式继续当前会话。任务还在后台运行时，`/continue` 直接接回这个任务，不会重新执行。
+## 浏览记录
 
-在交互式主会话中，模型也可以调用 `Restart` 工具。`Restart({})` 会等当前回合结束后重启，恢复会话并等待输入；如果希望模型重启后接着做未完成的任务，可以让它调用 `Restart({"auto_continue": true})`。
+用滚轮或 `PageUp` / `PageDown` 浏览。每页移动可视高度的 4/5（至少一行），调整窗口后重新计算。`Ctrl+Home` 到最早消息，`Ctrl+End` 或 `Esc` 回到底部输入。回合结束不会强制跳走。
 
-## 思考等级、状态与粘贴
+离开底部后显示 `Jump to bottom (Ctrl+End) ↓`。有新消息时改为 `N new messages (Ctrl+End) ↓`。提示词、工具调用和两者之间的回答各算一条，同一回答继续输出不重复计数，回到底部清零。
 
-`Alt+>` 提高思考等级，`Alt+<` 降低思考等级。部分终端也可使用 `Alt+.`、`Alt+,`。等级依次为 `default`、`off`、`low`、`medium`、`high`、`xhigh`、`max`，到边界后保持不变；具体支持哪些等级取决于模型。空闲和运行中均可使用快捷键：底部状态栏就地更新，不追加通知行，也不改变草稿、光标或粘贴内容。
+回答按 Markdown 块显示，支持跨行强调、不同长度的反引号、Setext 标题和代码围栏。未完成的块随输出更新，原文保存在会话中。`/tools`、`/lsp`、设置等本地命令输出留在当前进程的屏幕历史，可滚动、复制，不会因此发给模型。临时面板关闭后恢复原视图。工具标题、结果和改动预览的展开、复制、编号、紧凑布局和墨水屏设置见[工具调用](./tool-calls.md)。
 
-用快捷键调整等级或在 `/model` 中确认新等级后，下一轮请求和以后新建的会话都会沿用这个选择。输入 `/effort` 查看当前等级，输入 `/effort default` 恢复模型默认值。
+## 复制与 tmux/SSH
 
-回答按 Markdown 块解析，支持跨行强调、不同长度的反引号、Setext 标题和围栏代码。流式输出中的未完成块会继续更新，完成后进入历史；命令中的空格和代码中的空行保留。终端样式只影响显示，原始回答仍保存在会话记录中。
+双击用户消息复制正文。拖选文字，松开即复制并保留高亮。拖到内容区上下边缘会自动滚屏，按住鼠标滚动也能延伸选区；输入框和状态栏不触发边缘滚屏。保留选区时画面暂停更新，后台请求继续；点击、输入或滚动恢复。
 
-运行中输入 `/status` 可查看状态而不等待工具完成。其中 `Token usage` 是本会话已保存的累计输入和输出，加上当前轮已返回的请求统计（按请求 ID 去重）；`Context window` 独立显示模型容量，例如 GPT-6-Astra 的 `256K tokens`；`Context usage` 按最近一次请求的输入量与窗口计算剩余百分比，不是累计 Token 总数。没有供应商统计时使用完整的请求估算；输入量无法完整估算时，保留同一模型的上次已报告值并明确标注；还没有统计时显示等待状态，已知窗口容量仍然显示。空闲时与运行中使用相同的可滚动状态页。当前正在生成的内容以供应商已返回、已保存的数据为准。
+右下角显示 `按 c 复制` / `Press c to copy` 时，右击或按 `c` 再复制并取消选中。`已复制 N 个字符` 或 `复制失败` 等提示跟随应用语言，约 2 秒或按键后消失。没有选区时右击不复制，`c` 正常输入。全页记录和差异页使用各自的页脚。需要终端自己的选择功能时按住 `Shift` 拖动。
 
-长粘贴仅折叠新粘贴的部分，保留之前输入的文字及后面的文字。移动光标可以展开编辑，提交仍发送完整原文。粘贴内容里的换行不会被当成提交，整段文本一起进入输入框；只有单独按一次 `Enter` 才发送。
+鼠标复制和 `/copy` 使用同一路径：
 
-工具调用统一显示 `#编号`，包括读取、搜索、修改、命令和 MCP 工具；恢复会话和打开详细记录时按保存的调用顺序恢复编号。
+- 本地先写系统剪贴板，无法使用时回退到终端的 OSC 52；SSH 下没有 tmux 则优先用 OSC 52。
+- tmux 中先写 tmux buffer，再用 `tmux load-buffer -w` 尝试转发。要把鼠标事件交给 dcl，运行 `tmux set -g mouse on`；长期启用可将 `set -g mouse on` 写入 `~/.tmux.conf`。外层终端不支持 OSC 52 时，可用 tmux 默认的 `Ctrl+B` 再按 `]` 粘贴。
 
-## 本地命令输出与屏幕历史
+## 运行中
 
-`/tools`、`/lsp list`、状态文本和配置等本地命令输出会同步保留在屏幕历史中，点击、拖选和滚动时可还原对应内容。状态、配置等临时面板关闭后恢复原视图，不重复插入输出。
+状态行有动画、本轮动词、已用时间、输出 token 数（`↓`）和思考状态，运行工具时显示 `Working…`。下方会轮换[运行提示](./tips.md)。活动回合中 CPU、内存或工作区磁盘持续超限会出现 `System resource warning`，下个工具边界通知模型，不唤醒空闲会话。见[系统资源监控](./settings.md#系统资源监控)。
 
-屏幕历史是当前 CLI 进程的显示缓存，与发给模型的会话消息分开，不会自动增加模型上下文或 token 用量。手动发送的文字、模型调用工具获得的结果仍按正常会话流程进入上下文。
+### 插话、排队和中断
 
-收到 Agent 消息时，对话直接显示发送者、消息 ID、投递状态和正文。等待输入时收到的消息也保留在屏幕历史中，切换 Compact 视图或调整窗口大小后可继续回看。`queued` 表示已排队，内容在模型的下一个安全边界进入上下文，不能把通知当成模型已处理。用 `/subagents inbox` 或 `/subagents sent` 回查收件箱或已发消息。
+- `Enter` 发送补充要求。模型在下次收到工具结果时读到它，消息在送达位置进入记录。若本轮直接结束，则作为下一条提示词执行。`Tab` 可把普通输入排到后面。消息送达前显示 `Queued`；空输入框按 `↑` 可一次取回尚未送达的消息，修改重发或清空撤回。没有排队消息时，`↑` 取回已发送的提示词和命令。
+- 运行中 `/` 菜单有 9 项：`/agents`、`/background`、`/btw`、`/copy-session-id`、`/goal`、`/mcp`、`/status`、`/subagents`、`/tasks`。可立即查看或清除目标，不能直接换成新目标。支持 `/status --check`、`/subagents list`、`/subagents inbox`、`/subagents sent`、`/tasks list`、`/tasks show ID`、`/tasks logs ID` 和 `/effort +`、`/effort -`。MCP 限菜单及 `list`、`state`、`enable`、`disable`、`reconnect`。其他斜杠命令若提示稍后使用，等本轮结束再输入，不要假定已排队。`!`、`# ` 不作为本轮插话。
+- 需要回答时看输入区的[审批菜单](./permissions.md#审批提示)或[问题选项](./tool-calls.md#模型向你提问)。需要文字时提示 `↑ Answer the question above`，输入前缀为 `Answer ›`。
+- Bash 超过 3 秒会提示 `Ctrl+B to run in background · click to show output`，单击命令展开或收起最新输出。按 `Ctrl+B` 让命令继续在后台跑，模型可先做别的事；没有前台命令时分离整个会话。看到 `ctrl+x ctrl+s to send now` 时，2 秒内依次按两键可把命令转入后台并立即送达消息。
+- 中断按一次 `Ctrl+C` 即可，等待收尾。Unix 收到 `SIGTERM` 或 `SIGHUP` 时，前端从首次中断或终止请求起最多等约 5 秒。取消遇数据库锁时，已知锁错误和中断原因会写入任务的 `stderr.log`。Worker 要等前端接入并确认才启动请求；确认前超时或断开不会在稍后自动执行，可用 `dcl --resume 会话ID` 恢复再提交。
 
-活动回合期间若宿主机 CPU、内存或工作区磁盘持续超限，对话区和常驻 Worker 前端会显示 `● System resource warning: <摘要>` 提示，并在下一个工具边界通知模型注意资源压力；空闲时不唤醒会话。阈值与开关见[系统资源监控](./settings.md#系统资源监控)。
+### 后台任务面板 {#background-tasks}
 
-### 后台 Agent 与输入
+输入 `/tasks`。状态栏出现 `4 shells, 2 monitors · ↓ to manage` 等提示时，空输入框已到最新历史也可按 `↓` 打开。零项省略，窄窗口会换行或裁切。结束行的 `1 shell still running` 表示本轮结束后命令仍在运行。
 
-后台 Agent 运行时，主会话可以继续处理独立工作。主回合结束后显示后台 Agent 数量并恢复输入；完成通知会唤醒后续处理，不需要持续调用 `TaskGet` 等待。只有明确采用前台 Agent、或后续步骤依赖它的结果时才等待。单个顺序任务通常可以由主 Agent 直接执行，减少重复上下文和额外进程。
+- **选任务**：默认选中第一个活动任务。`↑` / `↓` 选择，`Enter` 看详情，选中 `Earlier in this session (N)` 可展开或收起历史任务。`Esc` 关闭列表。
+- **读输出**：Shell 和 Monitor 详情有 `Status`、`Runtime`、`Script` 和 `Output`。列表标题最多 50 列，详情显示完整脚本。方向键滚动，翻页键翻页。也可点击记录中的 `Running in background` 展开状态、标准输出和错误输出，再次展开刷新，完成后仍可查看最终结果。
+- **返回或停止**：详情按 `←` 回列表保留选择；`Esc`、`Enter` 或空格关闭面板。列表和详情中 `x` 停止所选运行任务，结束后不再显示 `x to stop`。
+- **接回**：`/background` 分离当前终端视图，原 Worker 继续执行。`/tasks attach ID` 或当前会话的 `/continue` 接回，不重跑。要独立对话用 `/clear`。
+
+后台命令结束会显示完成、退出码或 `was stopped`。Monitor 输出显示 `Monitor event`，合并、续期和限流见[内置工具](./tools.md)。后台代理结束会写入报告。通知在下一个工具结果之后交给模型，空闲时自动开启下一轮，有草稿则等发送或清空。通知不进 `↑` 历史。刚恢复会话时例外，见[恢复与只读状态](#恢复与只读状态)。
 
 ### 切换子代理消息视图
 
-输入 `/subagents` 打开与 `/agents` 相同布局的任务中心，但列表和筛选计数都只包含**当前会话直接启动的子代理**。每行的 `Type` 都是 `sub`；已完成的子代理也能查看。主会话、父级、同级、孙级代理和其他会话均不列入。这个命令替代了旧的 `/list-agents`。
+`/agents` 或终端的 `dcl agents` 打开任务中心，列出当前数据目录中各项目的会话，包括历史会话。`/subagents` 只列当前会话直接启动的子代理，包括已完成的，不含孙级、同级或其他会话。无交互终端时输出文本列表。查看可委派的**类型**用 `/agents definitions` 或 `dcl agents list`；类型默认模型见[内置工具](./tools.md)。
 
-主回合结束且仍有后台代理运行时，屏幕显示 `Use /subagents to switch between this session's subagents`，可立即进入查看。
+- `Tasks` 为任务名，`Type` 的 `main` / `sub` 表示主会话 / 子代理，`Updated` 为距上次更新的时间。`↑` / `↓` 选择，右侧 `Task details` 显示模型、思考等级、项目和提示词。
+- `Tab` / `Shift+Tab` 在 `All`、`Needs you`、`Working`、`Ready`、`Inactive` 间切换。`g` 切换项目分组和平铺。项目默认展开，点击项目名或按 `Enter` 折叠或展开；任务行按 `←` 收起所属项目，项目名按 `→` 展开。同一次打开时保留折叠状态，不影响计数。
+- 任务行按 `Enter` 相当于 `/resume 会话ID`，下一条消息发给所选会话。空格只预览，不重跑、不接管。方向键、翻页键或滚轮浏览，点击工具结果展开，`Alt+M` 切换摘要，`Esc` 返回。列表、详情和预览均支持拖选复制。
+- 主对话中双击代理行打开右侧记录，方向键滚动，`Esc` 关闭。出现 `← for agents` 时，在空输入框连按两次 `←` 打开任务视图，`x` 可停止。预览期间主任务继续，定期刷新最近 20 条消息，每条最多取最近 30 次调用，长正文取末尾；独立 Worker 还读取最近 256 KiB 输出中最多 120 条完整事件。
 
-- `↑`、`↓` 选择子代理；`Enter` 进入它的会话继续聊天。只想查看最近消息和工具记录时，按空格预览。
-- `Alt+←`、`Alt+→` 切换上一个或下一个代理，也可直接在主对话使用，输入草稿会保留。
-- 查看消息时用方向键、PageUp/PageDown 或鼠标滚轮滚动；`Esc` 返回列表，再按 `Esc` 返回主对话。
+前台代理执行时显示 `Waiting for foreground agent`；后台代理允许主任务继续，主回合结束后可立即输入。页脚只列活跃代理，窗口标题的后台标记只计后台任务。失联任务在 `/tasks` 中保留，时长停在最后心跳并标注结果未知，心跳恢复后重新显示。时长按秒、分秒或时分秒显示。代理输出 token 按请求 ID 去重，与主会话分开；`~` 表示估算，`pending` 表示还没有输出或统计。
 
-空闲、运行中以及 Compact 视图都可使用。预览期间主任务继续运行，消息视图定时刷新，显示最近 20 条消息及每条消息最近 30 个工具调用，过长正文显示末尾片段；独立后台 Worker 运行期间还读取最近 256 KiB 输出中的最多 120 条完整事件，及时显示尚未写入最终消息表的工具进度。空格预览不会恢复、重跑或接管子代理任务。双击原有代理行仍可打开右侧执行详情，并与此视图读取同一份消息记录。无交互终端时，`/subagents` 输出普通列表。
+收到代理消息时，记录显示发送者、消息 ID、投递状态和正文。`queued` 只是已排队，不代表模型已处理。可用 `/subagents inbox`、`/subagents sent` 回查。
 
-子代理消息视图使用主会话相同的 Markdown、用户标记、助手标记和编号工具块，正文与工具块之间保留空行。点击工具结果可展开，`Alt+M` 可切换 Compact 摘要视图。后台任务完成通知显示可读摘要，不显示内部 `task-notification` 标签。主回合结束后，只要仍有后台子代理执行，窗口标题继续显示执行状态。
+## 恢复与只读状态
+
+`/resume [ID]` 恢复后等待输入。等待期间保留后台通知，不自动唤醒模型，暂停定时任务、异步 Hook 的自动唤醒和提示词建议。发 `/continue` 或新任务后恢复。`/resume`、`/branch`、`/clear` 切换会话时断开 Remote Control，丢弃旧会话的循环、草稿和排队提示。
+
+- **其他 Worker 占用**：正常提示符上方显示 `Read-only · occupied by another worker` 和任务活动。记录继续刷新，不关闭补全或历史视图。普通消息保留草稿但不提交；计划、目标、循环、旁支问题、压缩、MCP 提示和技能均不发请求。可用 `/status`、`/tasks`、`/resume`、`/clear`、`Ctrl+O`，或接回当前后台任务。`/exit`、`Ctrl+C` 只离开观察，不打断对端和异步 Hook。占用结束不会自动提交草稿。
+- **工作目录已删除**：提示符变为 `…`，页脚为 `■ read-only · directory missing`，不运行外部状态行脚本或刷新工作区差异。普通输入、多行、`!`、笔记和修改命令直接拒绝，不保留被拒文本。可用 `Ctrl+O`、`/history`、`/export`、`/copy`、`/status`、`/resume`。恢复列表默认 `[all]`，缺目录条目标 `[missing]`；`Tab` 或 `Ctrl+A` 切换当前目录与全部。
+
+## 斜杠命令索引 {#常用斜杠命令}
+
+以下按用途列出内置命令及别名。技能、项目别名和 MCP 提示取决于当前项目与模式。旧版的 `/radio`、`/stickers`、`/mobile`、`/release-notes` 已移除。
+
+### 会话与记录
+
+- `/help` 命令帮助；`/terminal-setup` 查看终端能力与换行方式；`/keybindings` [改键](#自定义按键)；`/vim` 切换 vim 编辑；`/multiline` 开始多行输入，单独一行 `/end` 提交，`/cancel` 放弃未完成的输入。
+- `/status` [查看状态](./status.md)，`/doctor` [诊断](./doctor.md)，`/debug on|off|status` 管理调试日志；`/feedback 描述`（`/bug`）准备反馈，`/feedback show ID` 复核，`/feedback send ID` 才发送。
+- `/sessions` 列会话，`/resume` 恢复，`/continue` 继续；`/history` 看已存消息，`/recap` 生成一句话摘要，`/rename 名称` 改名，`/branch [标题]` 分支并切换，`/rewind`（`/checkpoint`）[回退](./rewind.md)。
+- `/copy [N]` 复制倒数第 N 条助手回答（默认最近一条），同时写入系统临时目录的 `deepseek-code/response.md`；`/copy-session-id` 复制完整会话 ID；`/export` 选剪贴板或文件，`/export 文件名` 直接保存。
+- `/favorite` 用模型为最近一条助手回答起标题，将 Markdown 存入 `<data-dir>/knowledge/favorites/`，同名不覆盖，成功显示 `saved to` 和路径。
+- `/clear`（`/new`、`/reset`）开新会话，保留旧记录；`/restart` 重新加载程序和配置，恢复后等待输入，带 `--continue` 则自动继续一次；`/exit`（`/quit`）退出。
+
+### 模型、显示与账户
+
+- `/provider` 管理供应商，`/model` 选模型，`/test` 独立测试请求，`/effort` 调整思考等级。见[模型与提供商](./providers.md)。`/login [status]`、`/logout` 管理本应用的 Anthropic 登录；`/fast [on|off]` 检查或切换官方 Opus 快速模式。
+- `/config`（`/settings`）打开[设置](./settings.md)；`/mode` 选择[工作模式](./modes.md)，不同于 `/permissions` 权限模式。`/search-config` 配置[联网搜索](./web-search.md)。
+- `/context` 看窗口占用，`/usage`（`/cost`）看用量及估算费用，`/compact [说明]` 压缩上下文，保留存档。`/autocompact`、`/compact-reminder`、`/compact-min` 是设置分派用的保留名称，不是 `/` 菜单项。见[上下文用量与费用](./context-and-cost.md)。
+- `/theme` 主题，`/color` 当前会话边框色，`/tui default|fullscreen` 屏幕模式，`/focus [on|off]` 进度与详情，`/output-style` 输出风格，`/statusline` 状态栏，`/scroll-speed 1–10` 详细记录的滚轮速度。
+
+### 项目与扩展
+
+- `/cd 路径` 切换会话工作目录；`/add-dir 路径` 添加目录，`/list-dir` 列出目录；`/worktree status|detach|remove` 查看、解绑保留或明确清理托管工作树。`/diff [on|off|staged]` 查看 Git 差异。
+- `/init [说明]` 让模型扫描项目生成 `AGENTS.md`，已有文件且没附说明时跳过；`/memory` [查看或编辑项目说明和记忆](./memory.md)。`/ide` 选编辑器，`None` 断开，`/ide status` 查状态；`/lsp` [管理语言服务器](./lsp.md)。
+- `/tools` [工具面板](./tools.md)，`/skills`、`/reload-skills` 管理和重载[技能](./skills.md)，`/plugins` 插件面板，`/plugin` 安装和管理插件，`/reload-plugins` 重载已启用配置。`/skill-doctor`（`/doctor skill`）和 `/experience-doctor`（`/doctor experience`）查看技能与项目经验开销。
+- `/mcp` [管理服务](./mcp.md)，`/mcp__…` 调用服务提供的提示；`/hooks` 按事件查看匹配条件、动作与超时，`/hooks list` 输出 JSON；`/alias` 管理[项目别名](./alias.md)。`/powerup [主题]` 浏览教程，`/powerup done 主题` 标记完成。
+- `/design` 管理 Design 同意与项目授权，`/design-login` 单独授权读写，`/design-sync plan|show|upload` 预览、查看或上传预构建包。
+
+### 任务与协作
+
+- `/plan [任务]` [进入计划模式](./plan-mode.md)，`/goal` 设定、查看或清除目标，`/btw 问题` 问不写入主对话的旁支问题，`/loop` [循环执行](./scheduling.md)，`/workflows` [查看、执行或停止工作流](./workflows.md)。
+- `/tasks` 后台任务，`/background` 分离当前执行，`/fork [提示]` 复制到后台会话，`/subtask 提示` 带上下文启动后台子任务，`/batch 指令` 规划隔离工作树任务，`status ID`、`run ID`、`cancel ID` 分别查看、运行、取消。
+- `/agents` 全部会话，`/subagents` 当前会话的直接子代理，`/role agent|router` 选择 Super Agent 角色；`/remote-control`（`/rc`）[远程控制](./remote-control.md)，`/im` [消息渠道](./im.md)。
+
+技能和项目别名按当前环境补充命令，不属于固定目录。例如先启用相应技能再用 `/code-review`、`/security-review` [审查代码](./code-review.md)或 `/deep-research` [联网研究](./web-search.md#deep-research)。
