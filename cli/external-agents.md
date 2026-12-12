@@ -12,14 +12,14 @@
 - `Codex`：`PATH` 上能找到 `codex`。
 - `DeepSeekCode`：`PATH` 上能找到 `dcl`；由这个工具启动的 dcl 不再提供它，避免无限嵌套。
 
-没有安装时，模型看不到这个工具。**登录和账号由你自己处理**，dcl 不保存、也不传递它们的凭据。
+没有安装时，模型看不到这个工具。**登录和账号由你自己处理**。不要把子进程当作隔离的账号环境：它可以使用自身保存的配置和从启动终端继承的环境变量。启动另一个 dcl 时还会应用当前会话绑定的环境设置。
 
 ## 参数
 
 - `prompt`：必填，完整、独立的任务说明。对方看不到当前对话，要写清目标、相关文件和要求。
 - `mode`：`read-only`（默认）只读和分析；`edit` 允许修改项目里的文件。
 - `model`：可选，对方使用的模型；不填时用它自己的默认值。
-- `timeout_secs`：可选，默认 600 秒，最多 3600 秒，超时后结束对方的进程树。
+- `timeout_secs`：可选，默认 600 秒，范围 10–3600 秒，超时后结束对方的进程树。
 - `session_id`：可选，填上次结果返回的会话 ID，继续那个会话；不填则开始新会话。三种工具都支持。
 
 会话 ID 必须是 UUID。大写、无连字符、花括号和 `urn:uuid:` 写法会统一成小写带连字符形式。Claude Code 和 dcl 用 `--resume`，Codex 用 `codex exec resume <id>`。恢复 Codex 时，会核对它报告的线程 ID；与请求的会话不一致就报错。
@@ -59,7 +59,7 @@ Codex 成功完成但事件流没有最终消息或消息为空时，会尝试�
 
 ## 权限
 
-调用会启动另一个编码代理，所以和 Bash 一样：ask 模式下每次调用都需要你确认，计划模式下不可用。审批提示会显示交给对方的任务内容。取消当前这一轮或调用超时时，对方的进程及其派生的子进程会一起结束。CLI 收到 `Ctrl+C`（SIGINT）时请求取消当前轮。在 Unix 交互终端中，如果前台收到 `SIGTERM` 或 `SIGHUP`，它会请求 Worker 取消任务，并从首次中断或终止请求起最多等待约五秒。到期后前台退出，Worker 负责清理这次调用的进程树。
+启动外部代理在 `ask` 下默认需要确认，计划模式下不可用。审批提示会显示交给对方的任务内容。调用超时或[中断当前回合](./interface.md#插话、排队和中断)时，Worker 负责清理这次调用的进程树。
 
 ## 限制
 
@@ -92,6 +92,15 @@ export ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic
 export ANTHROPIC_AUTH_TOKEN=$DEEPSEEK_API_KEY
 export ANTHROPIC_MODEL=deepseek-flash
 export ANTHROPIC_SMALL_FAST_MODEL=deepseek-flash
+```
+
+Windows PowerShell：
+
+```powershell
+$env:ANTHROPIC_BASE_URL = 'https://api.deepseek.com/anthropic'
+$env:ANTHROPIC_AUTH_TOKEN = $env:DEEPSEEK_API_KEY
+$env:ANTHROPIC_MODEL = 'deepseek-flash'
+$env:ANTHROPIC_SMALL_FAST_MODEL = 'deepseek-flash'
 ```
 
 ## 相关文档

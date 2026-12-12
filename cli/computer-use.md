@@ -2,16 +2,14 @@
 
 DeepSeek Code 内置两套按需加载（`on-demand`）的桌面自动化工具，默认不占用普通编码会话上下文，模型通过 `ToolLoad` 按需加载并遵循统一权限审批：
 
-| 工具名 | 引擎 | 特点与适用场景 |
-| --- | --- | --- |
-| **`cua_js` / `cua_js_reset`（推荐）** | `crates/computer-use` + `crates/toolscript` | 纯 Rust 跨平台 **Accessibility 优先、非抢占式** 桌面自动化，内嵌 QuickJS 持久 REPL 编排多步操作，支持**独立后台桌面**与**组合键**。 |
-| **`computer_control`（旧版保留）** | `crates/computer-control` | 基于全局坐标键鼠输入与全屏截图的传统桌面控制，适合明确需要全局屏幕级输入时使用。 |
+- **`cua_js` / `cua_js_reset`（推荐）**：优先通过 Accessibility 操作指定窗口，用持久 QuickJS 会话编排多步操作，支持独立后台桌面与组合键。
+- **`computer_control`**：仅在需要全局坐标键鼠输入或全屏截图时使用。
 
 ---
 
 ## 1. 推荐方式：`cua_js`（Accessibility + QuickJS 持久 REPL）
 
-模型加载 `ToolLoad({"names": ["cua_js", "cua_js_reset"]})`（或简写 `ToolLoad({"names": ["computer_use"]})` 自动同时加载两者）后，可在持久 QuickJS 会话中执行异步 JS；顶层 `var` 变量与 Accessibility `element_index` 快照会跨轮保留，直到调用 `cua_js_reset`。
+模型调用 `ToolLoad({"names":["computer_use"]})`（也接受 `computer-use`）加载两者。加载 `cua_js` 时也会一并加载可用的重置工具。向 `cua_js` 传入必填的 `code` 和可选的 `timeout_ms`（至少 100 毫秒）。顶层 `var` 变量与 Accessibility `element_index` 快照会跨轮保留，直到调用无参数的 `cua_js_reset`。
 
 > **是否可以执行普通 JS？** 可以。`cua_js` 运行在嵌入式 QuickJS（ES2020+）沙箱中，不限于 `cua.*` 调用——你可以直接执行普通纯 JavaScript（如数组/对象处理、正则、JSON、数学计算、顶层 `await`、跨轮 `var` 状态缓存）。出于安全隔离，沙箱内**没有** Node.js 的 `fs`/`child_process`/`http`/`require` 或浏览器 `window`/`fetch`，唯一可访问的宿主接口是 `cua.*` 与 `nodeRepl.*`。
 
@@ -50,9 +48,7 @@ nodeRepl.write(state.rendered_tree);
 ```
 
 ```js
-// 2. 复用上一轮的 app 变量，输入内容、发送组合键并截图确认
-await app.setValue(0, 'Hello from DeepSeek Code');
-await app.pressKey('Ctrl+S');
+// 2. 复用上一轮的 app，等界面稳定后查看截图。输入前先核对控件树中的目标索引。
 await app.waitForSettledState({ settleMs: 150 });
 await app.getScreenshot();
 ```
@@ -140,7 +136,7 @@ dcl cua setup
 
 ### 传统方式：直接给当前终端 / Desktop 应用授权
 
-如果不安装 Helper App，也可以在本机终端直接运行 `dcl cua setup`（会自动检测缺失权限、识别 SSH 会话、直达系统设置对应页面并实时轮询直到全部 `Done ✓`），或在 Desktop 桌面端使用两步式授权卡片与 Bridge 接口（`GET /api/computer-use/diagnostics`、`POST /api/computer-use/request-permission`），或者按以下 **4 步** 手动完成授权：
+在 macOS 上，如果不安装 Helper App，也可以在本机终端直接运行 `dcl cua setup`，检测缺失权限、打开系统设置并检查授权状态。也可以按以下 **4 步** 手动完成授权：
 
 ### 第 1 步：保持 macOS 桌面已解锁（不要锁屏）
 - macOS 在锁屏状态（`CGSSessionScreenIsLocked = true`）下会屏蔽窗口帧渲染并隐藏非活跃窗口，导致截图全黑、部分应用窗口无法枚举。
@@ -212,8 +208,8 @@ dcl cua call list_apps
 - **密码管理器拒绝列表**：内置屏蔽 1Password、Bitwarden、KeePass/KeePassXC、LastPass、Dashlane、Enpass、Keychain Access 等，禁止枚举与观测。
 - **UIPI 权限检查（Windows）**：目标窗口进程完整性级别高于当前进程时拒绝投递输入。
 - **平台边界**：
-  - **Windows**：已在本机完成编译与独立后台桌面/控件树/截图/组合键单测；UWP/Store 应用（如 Windows 11 新版计算器）依赖主桌面 `ApplicationFrameHost`，需在主桌面操作；部分 WinUI3/XAML 画布会忽略后台 `PostMessageW` 鼠标拖拽。
+  - **Windows**：依赖主桌面 `ApplicationFrameHost` 的 UWP/Store 应用需在主桌面操作；部分 WinUI3/XAML 画布会忽略后台鼠标拖拽。
   - **macOS**：`cua_js`（AXUIElement + CoreGraphics + `CGVirtualDisplay`）与 `computer_control` 本地截图（原生 `screencapture`）均已支持；需在系统设置中授予终端/宿主**辅助功能（Accessibility）**与**屏幕录制（Screen Recording）**权限。若控制台处于锁屏状态（`CGSSessionScreenIsLocked=true`），截图可能呈纯黑且非活跃窗口不可见，`cua_js` 会在 `notes` 和错误消息中明确提示锁屏状态。
-  - **Linux**：AT-SPI2 + X11 已完成代码实现与跨平台契约单测，尚未在对应原生桌面环境真机验收。
+  - **Linux**：使用 AT-SPI2 读取控件树，图形操作需检查 X11 环境。
 
 工具审批规则见[权限模式与工具审批](./permissions.md)，其他工具见[内置工具](./tools.md)。

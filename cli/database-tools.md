@@ -30,15 +30,14 @@ dcl 内置三个数据库工具：`MySQL`、`Postgres` 和 `SQLite`。连接信�
 
 ## MySQL 和 Postgres
 
-保存连接。`name`、`host`、`username` 必填；`port` 默认为 3306（MySQL）或 5432（Postgres）；`password` 和 `database` 可选：
+保存连接。`name`、`host`、`username` 必填；`port` 范围为 1–65535，默认为 3306（MySQL）或 5432（Postgres）；`password` 和 `database` 可选。下例使用客户端已有的认证配置：
 
 ```json
 {
   "action": "save",
   "name": "app-dev",
-  "host": "127.0.0.1",
+  "host": "localhost",
   "username": "readonly",
-  "password": "<密码>",
   "database": "app"
 }
 ```
@@ -57,7 +56,7 @@ dcl 内置三个数据库工具：`MySQL`、`Postgres` 和 `SQLite`。连接信�
 - `database`：本次查询改用另一个库，不修改已保存的连接。
 - `timeout_ms`：超时时间，默认 30000，范围为 1000 到 300000。超时后本机客户端会被结束，但服务器上的语句不一定同时停止。
 - `filter`：只保留包含这段文字的输出行。列名行不包含这段文字时也会被去掉。
-- `skip_column_names`（MySQL）、`tuples_only`（Postgres）：不输出列名行。
+- `skip_column_names`（MySQL）、`tuples_only`（Postgres）：默认 `false`，设为 `true` 时不输出列名行。
 - `ignore_warning`（MySQL）：默认为 `true`，去掉客户端输出的 `[Warning]` 行。
 
 结果按制表符分列。`Postgres` 不读取 `.psqlrc`，遇到第一个错误就停止。
@@ -81,7 +80,7 @@ dcl 内置三个数据库工具：`MySQL`、`Postgres` 和 `SQLite`。连接信�
 
 - `sql` 可以包含多条语句，用分号隔开，按顺序执行。有多个查询时，结果之间空一行。
 - 中途有语句失败时会停止，并报告是第几条。前面的语句已经生效；需要全部成功或全部撤销时，用 `BEGIN;` 和 `COMMIT;` 包起来。
-- `max_rows`：一次调用最多返回的行数，由所有查询共用，默认 200，最大 2000。
+- `max_rows`：一次调用最多返回的行数，由所有查询共用，默认 200，范围 1–2000。
 - `filter`、`skip_column_names`：与 MySQL 相同。
 - **路径写错时会新建空文件**：查询结果没有预期的表时，先检查路径。
 - 没有 `timeout_ms`。数据库被其他进程锁住时，最多等待 5 秒。

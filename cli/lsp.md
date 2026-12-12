@@ -1,6 +1,6 @@
 # 语言服务器（LSP）
 
-dcl 内置一个 LSP 客户端，模型可以用 `LSP` 工具做跳转定义、查找引用、查看文档符号和诊断。真正分析代码的是各语言的**语言服务器**，它们是本机上独立安装的程序。dcl 需要时启动它们，闲置 60 秒后自动关闭。
+dcl 内置一个 LSP 客户端，模型可以用 `LSP` 工具跳转定义、查找引用、查看符号和调用关系。真正分析代码的是各语言的**语言服务器**，它们是本机上独立安装的程序。dcl 按需启动，最多保留 8 个，闲置 60 秒后自动关闭。
 
 没有语言服务器时，模型仍然可以靠读代码、搜索和编译测试完成工作，LSP 只是让它更快、更准。
 
@@ -20,7 +20,7 @@ From plugins:
 Managed installs: ~/.deepseek-code/resources/lsp
 ```
 
-命令行里也可以用 `dcl lsp`。
+命令行里也可以用 `dcl lsp`。在会话中可直接试 `/ide lsp src/main.rs documentSymbol`。`LSP` 工具要求 `operation`、`filePath`、`line` 和 `character`，路径相对工作目录，行和字符位置从 1 开始。操作有 `goToDefinition`、`findReferences`、`hover`、`documentSymbol`、`workspaceSymbol`（用 `query` 给出搜索词）、`goToImplementation`、`prepareCallHierarchy`、`incomingCalls`、`outgoingCalls`。实际可用性取决于服务端；没有名为 `diagnostics` 的工具操作。
 
 ## 支持的语言
 
@@ -31,7 +31,7 @@ Managed installs: ~/.deepseek-code/resources/lsp
 | TypeScript / JavaScript / React | `.ts` `.tsx` `.js` `.jsx` `.mts` `.cts` `.mjs` `.cjs` | typescript-language-server | npm | Node.js |
 | HTML | `.html` `.htm` | vscode-html-language-server | npm（vscode-langservers-extracted） | Node.js |
 | CSS / SCSS / Less | `.css` `.scss` `.less` | vscode-css-language-server | npm（同上） | Node.js |
-| Vue | `.vue` | vue-language-server | npm（@vue/language-server@2 和 typescript） | Node.js |
+| Vue | `.vue` | vue-language-server | npm（@vue/language-server 和 typescript） | Node.js |
 | Go | `.go` | gopls | `go install` | Go |
 | Java | `.java` | jdtls | 从 open-vsx.org 下载 Red Hat Java 支持包（约 140 MB） | 无，自带 Java 运行时 |
 | C# | `.cs` | csharp-ls | `dotnet tool install` | .NET SDK |
@@ -57,7 +57,7 @@ Installed TypeScript/JavaScript (4.2s).
 ```
 
 - **先说明再确认**：安装前会说明要下载什么、装到哪里，确认后才执行。命令行中用 `dcl lsp install java --yes` 跳过确认。
-- **装在哪里**：所有内容都装在[数据目录](./data-directory.md)的 `resources/lsp/` 下，**不需要管理员权限**，也不会改动系统里的 Node、Python 或 Java。
+- **装在哪里**：托管安装在[数据目录](./data-directory.md)的 `resources/lsp/` 下。Rust 例外：执行 `rustup component add rust-analyzer`，会改变当前 Rust 工具链。`clangd` 则需要自己安装。
 - **安装失败**：会显示具体原因和下一步，例如 `dotnet was not found on PATH; install the .NET SDK first`。下载的文件不是压缩包（比如服务器维护时返回了网页）时会拒绝安装，已有的安装保持可用。
 - **重新安装**：再执行一次 `/lsp install` 即可覆盖。
 

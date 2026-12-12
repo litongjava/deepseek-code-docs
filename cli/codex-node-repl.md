@@ -1,14 +1,12 @@
 # 接入本机 Codex Node REPL
 
-如果需要让 dcl 在多次工具调用之间保留 JavaScript 变量，或把生成的图片交给当前模型，可以注册本机的 `node_repl`。它是 Codex 桌面安装包自带的运行时，**不是 Codex 模型**。dcl 通过标准输入输出（stdio MCP）调用它，仍使用你在 dcl 中选择的模型。Windows 上已经验证：不启动 Codex 桌面应用，也能运行 JS 和返回图片。不使用此功能就不必安装、注册或启动任何组件。
+如果需要让 dcl 在多次工具调用之间保留 JavaScript 变量，或把生成的图片交给当前模型，可以注册本机的 `node_repl`。它是 Codex 桌面安装包自带的运行时，**不是 Codex 模型**。dcl 通过标准输入输出（stdio MCP）调用它，仍使用你在 dcl 中选择的模型。不使用此功能就不必安装、注册或启动任何组件。
 
 ## 先判断你的平台能做什么
 
-| 平台 | 启动器查找的位置 | 本预设的验证范围 |
-| --- | --- | --- |
-| Windows | 当前用户注册的 `OpenAI.Codex` Store 包。无需遍历 `WindowsApps`，也不需要从 Codex 配置复制版本路径。 | 真实 dcl 已验证按需加载、JS 状态、长文本和 PNG 传输。Sky 能导入，但窗口枚举失败，没有得到截图。 |
-| macOS | `/Applications` 或 `~/Applications` 里的 `ChatGPT.app`、`Codex.app`。 | 官方桌面应用支持 Computer Use。本预设已用测试目录验证运行时发现，**未在 Mac 真机验证** JS、窗口访问或截图。 |
-| Linux | 从桌面包的文件清单定位：Debian/Ubuntu 和 Fedora 查 `chatgpt`，Arch 查 `chatgpt-bin`。 | 只有包内组件完整时才尝试 JS；未验证原生 Linux REPL。已在未安装桌面包的 WSL 验证缺失提示。**Linux 桌面预览版不支持 Computer Use**，启动器拒绝 `--with-sky`。 |
+- Windows：当前用户注册的 `OpenAI.Codex` Store 包。无需遍历 `WindowsApps` 或复制版本路径。
+- macOS：`/Applications` 或 `~/Applications` 里的 `ChatGPT.app`、`Codex.app`。
+- Linux：从桌面包的文件清单定位，Debian/Ubuntu 和 Fedora 查 `chatgpt`，Arch 查 `chatgpt-bin`。只有包内组件完整时才尝试 JS；启动器拒绝 `--with-sky`。
 
 仅安装 npm 的 Codex CLI、系统 Node.js，或在 WSL 里能访问 Windows 的 `.exe`，都不等于已安装本平台的运行时。发行范围可查[官方桌面应用](https://learn.chatgpt.com/docs/app)、[Linux 预览版](https://learn.chatgpt.com/docs/linux/linux-app)和[Computer Use 平台与权限](https://learn.chatgpt.com/docs/computer-use)。本预设不挂载 Chrome 或 Codex 内嵌浏览器，也不依赖 dsb。
 
@@ -85,7 +83,7 @@ var pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR
 await nodeRepl.emitImage({bytes: pixel, mimeType: 'image/png'});
 ```
 
-验收看**下一次模型请求**，不是看终端是否打印了 base64。在本地 OpenAI Chat 测试端点，工具结果后出现 `role: user` 的 `image_url`，解码所得 69 字节与源 PNG 一致。这证明传输，不证明模型识别了内容，更不证明 Sky 能截图。要核查自己的请求，见[请求记录](./request-recording.md)；请用合成图片，不要记录或分享无关窗口和凭据。
+检查**下一次模型请求**，而不是看终端是否打印了 Base64。例如在 OpenAI Chat 请求里检查工具结果后的 `role: user` 消息是否有 `image_url`。这只能确认图片传输，不代表模型识别了内容或 Sky 能截图。见[请求记录](./request-recording.md)；请用合成图片，不要记录或分享无关窗口和凭据。
 
 ## 可选：验证 Sky 桌面访问
 
@@ -95,7 +93,7 @@ await nodeRepl.emitImage({bytes: pixel, mimeType: 'image/png'});
 2. 在已授权的测试会话中，Windows 用 `nodeRepl.write(String((await sky.list_windows()).length))`；macOS 用 `nodeRepl.write(String((await sky.list_apps()).length))`。先只取数量，不把窗口标题或应用清单发给模型。
 3. 枚举成功且用户指定了唯一的测试目标，再按本机 API 调用 Windows 的 `get_window_state` 或 macOS 的 `get_app_state`。只返回该目标的截图；需要验证识别时，在无敏感内容的测试窗口中显示一个模型事先不知道的标记。macOS 的屏幕录制、辅助功能及目标应用授权由用户决定，不能假定 Codex 已有的授权也适用于 dcl。
 
-**Sky 必须经过 Codex 吗？** 不需要 Codex 模型。本集成使用 Codex 安装包提供的运行时。所查 Windows 版 `@oai/sky` 0.7.26 也有不经过 `nodeRepl` 的本地客户端分支，但仍依赖原生服务。实测在未运行 Codex 桌面应用时，使用宿主管道得到“找不到指定的文件”（系统错误 2）；不指定管道时，原生辅助进程启动被拒（`spawn EPERM`）。两次都没有取得窗口列表，未定位到具体拒绝规则，也不能断定只要打开 Codex 就会恢复。遇到任一错误就停止桌面验证，不关闭沙箱、不仿造管道或审批，不向模型报告截图成功。
+导入 Sky 成功不代表能访问桌面，还需要原生服务可用。若 Windows 报宿主管道不存在（系统错误 2）或 `spawn EPERM`，请停止桌面验证，检查运行时和授权；不要关闭沙箱、仿造管道或绕过审批。
 
 ## 排错
 

@@ -23,21 +23,27 @@ DeepSeek Code 内置可选的本地 PP-OCRv6 引擎（独立 `dc-ocr-worker` 子
 
 ### 2. 扫描与混合 PDF（`Read` 工具按页介入）
 
-PDF 是否触发 OCR 以**单页**为单位判断，而不是整份文档一刀切：
+超过 10 页的 PDF 必须指定 `pages`，例如 `"1-10"`。页码从 1 开始，单次最多 20 页。是否触发 OCR 按**单页**判断：
 
 - **文字层页（不介入 OCR）**：单页可直接提取至少 20 个非空白字符，或属于无图像的极简封面/分隔页——直接返回文字层，**零 OCR 耗时**，也不启动 OCR worker。
 - **扫描页 / 图像页（按需介入 OCR）**：单页无足够文字且包含图像 XObject（含嵌套 Form XObject），或文字层为空/解析失败——调用 `Read(file_path, pages="...")` 时由本地 `pdfium` 渲染后送入本地 OCR，默认开启版面分析（`PP-DocLayoutV4`），检出印章、表格或数学公式区域时自动联动已安装的对应专项模型。结果按页写入 `<data>/cache/ocr/<pdf_sha256>/` 的 `v4` 磁盘缓存，同时落盘已转正的页面渲染图（`pNNNN_dpiNNN.png`），输出页眉标注 `--- Page N (OCR from <image_path>) ---`（后续读取同页直接命中缓存）。
   - 对于视觉模型（`imageMode: "preserve"`），可直接调用 `Read` 读取页眉给出的 `cache/ocr/` 渲染图，用原生视觉复核印章、表格、手写或关键数字。
-  - 单次 `Read` 受每批未缓存扫描页上限约束，超出部分标注 `(OCR deferred)` 并返回 `deferred_ocr_pages`，供模型继续分批读取。
-  - 若本机未放置已校验的 `pdfium`（Windows x64 钉扎非 V8 `chromium/8179` 的 `pdfium.dll` 与同目录证明归档 `pdfium-win-x64.tgz`），仅扫描页返回明确安装提示，**不销毁也不重启 worker**，文字层页与普通截图 OCR 均不受影响。
+  - 未缓存的扫描页另有每批上限，硬件预算分别为 3、5 或 8 页。超出部分标注 `(OCR deferred)` 并返回 `deferred_ocr_pages`，可按提示继续分批读取。
+  - 缺少已校验的 PDFium 时，扫描页会提示安装；文字层页与普通截图 OCR 不受影响。
 - **本机路径直读 vs 附件上传**：
   - 在 CLI 或本机场景下，直接把本地 PDF 路径交给模型调用 `Read(file_path, pages)` 即可，无需额外上传或复制文件。
-  - 在 **Desktop 客户端**通过回形针或「添加附件」选择本地文件时，直接调用 Tauri 原生文件选择框（`dialog.open`）获取原始绝对路径，经 `/api/uploads/local-ref` **零拷贝**登记该文件的进程级只读 `Read` 白名单并生成 Document Manifest（不复制到 `<data>/uploads/`）。
-  - 在 **Web / 浏览器模式**（或通过浏览器文件选择框拖入文件时），`/api/upload` 支持最大 **100 MiB** 的 PDF 落盘到 `<data>/uploads/` 并按路径引用（不再受 5 MiB Base64 内联限制）。落盘或登记瞬间只执行**零 OCR 开销**的 Document Manifest 预扫描（统计总页数、文字层页段、扫描页段、旋转页、A3/宽幅页与第 1–2 页文字预览），**只有模型实际调用 `Read` 读取扫描页时，OCR 才会介入**。
+  - 在 **Desktop 客户端**通过回形针或「添加附件」选择本地文件时，登记原始路径供 `Read` 只读访问，不复制文件。
+  - 在 **Web / 浏览器模式**，最大 **100 MiB** 的 PDF 保存在[数据目录](./data-directory.md)下的 `data/uploads/`，按路径引用。上传或登记时只预扫描总页数、文字层和扫描页范围、旋转页、A3/宽幅页及前两页文字。**只有 `Read` 读取扫描页时才执行 OCR**。
 
 ### 3. 模型主动调用 `OcrImage` 工具
 
-无论当前使用的是纯文本模型还是多模态视觉模型，模型都可以按需通过 `ToolLoad` 加载并显式调用 `OcrImage` 工具，对本地图片文件或已保存的截图执行局部裁切（`region`）、缩放（`scale`）、旋转（`rotate` / `auto_rotate`）以及可选版面/印章/表格/公式分析（`use_layout` / `use_seal` / `use_table` / `use_formula`）。
+无论模型是否能看图，都可以按需加载 `OcrImage`。必填 `path` 指向本地图片或已保存的截图，最多 5 MiB。例如只识别表头：
+
+```json
+{"path":"report.png","region":{"x":0,"y":0,"width":600,"height":100},"scale":2}
+```
+
+`region` 的起点非负，宽高为正。`scale` 取 1–4，默认 1；`min_confidence` 取 0–1，默认 0.5。`rotate` 可选 0、90、180、270 度。自动转正 `auto_rotate` 和版面、印章、表格、公式分析 `use_layout`、`use_seal`、`use_table`、`use_formula` 默认均关闭，和读取扫描 PDF 的默认值不同。
 
 - **加载时自动注入本地 OCR 环境提示**：当模型通过 `ToolLoad` 加载 `OcrImage` 时，引擎会在下一轮请求中自动注入一条按操作系统区分的 `user` role `<system-reminder>`，告知本机 `dc-ocr-worker`（Windows 为 `dc-ocr-worker.exe`）与运行库是否存在及其路径、已安装的本地 `.onnx` 模型清单、`OcrImage` 底层实际调用 `dc-ocr-worker` 的机制，以及内置 `paddle-ocr-docs` skill 的调用入口。
 - **内置 `paddle-ocr-docs` Skill**：默认随产品内置，包含 `dc-ocr-worker` 命令行与帧协议详情、各模型用途，以及 Python 直接调用 `dc-ocr-worker` 或使用 `onnxruntime` 加载本地 `.onnx` 模型的参考模板。
@@ -53,5 +59,5 @@ PDF 是否触发 OCR 以**单页**为单位判断，而不是整份文档一刀�
 
 - **基础图片 OCR**：需要同目录或打包好的 `dc-ocr-worker`（Windows 为 `dc-ocr-worker.exe`）、PP-OCRv6 模型（`PP-OCRv6_det_small.onnx`、`PP-OCRv6_rec_small.onnx`）与 `onnxruntime` 动态库（`onnxruntime.dll` / `libonnxruntime.so` / `libonnxruntime.dylib`）。
 - **增强模型（全部可选，缺失时静默跳过）**：整页方向 `PP-LCNet_x1_0_doc_ori.onnx`、单行方向 `PP-LCNet_x0_25_textline_ori.onnx`、曲面展平 `UVDoc.onnx`、版面分析 `PP-DocLayoutV4.onnx`、印章检测 `PP-OCRv4_server_seal_det.onnx` / `PP-OCRv4_mobile_seal_det.onnx`、表格结构 `SLANet_plus.onnx`（+ `table_structure_dict_ch.txt`）、数学公式 `PP-FormulaNet_plus-S.onnx`（+ `unimernet_tokenizer.json`）。
-- **扫描 PDF 渲染（可选）**：Windows x64 需在 `ocr-package/runtime/` 同目录放置 `bblanchon/pdfium-binaries` `chromium/8179` 非 V8 版本的 `pdfium.dll` 及其证明归档 `pdfium-win-x64.tgz`（worker 加载前离线校验归档 SHA-256 与成员哈希，未校验版本 fail-closed）。
+- **扫描 PDF 渲染（可选）**：Windows x64 需在 `ocr-package/runtime/` 同目录放置打包脚本指定的非 V8 `pdfium.dll` 及其证明归档 `pdfium-win-x64.tgz`。加载前会校验归档和成员哈希，不接受任意同名文件。
 - **组装本地包**：`node scripts/prepare-ocr-package.mjs --from <目录>` 会在复制前校验所有必需文件与可选 PDFium 归档/DLL 对的哈希。

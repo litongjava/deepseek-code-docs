@@ -14,9 +14,9 @@
 参考 assets/icon.png，把圆形改为蓝色，保存为 assets/icon-blue.png。
 ```
 
-工具使用 `gpt-image-2`，新建图片调用当前 Base URL 后的 `/images/generations`，编辑调用 `/images/edits`。例如 Base URL 为 `http://127.0.0.1:8318/tools/codex/v1` 时，请求仍只发送到该代理。模型账号、OAuth 刷新和图片服务路由均由代理负责。
+工具使用 `gpt-image-2`，新建图片调用当前 Base URL 后的 `/images/generations`，编辑调用 `/images/edits`。若配置的是代理，请求发给该代理，由它负责上游账号、认证和路由。生成或编辑可能另行计费。
 
-输出必须是一个尚不存在的 `.png` 文件；目录可包含中文和空格。工具支持透明背景以及服务端支持的尺寸和质量参数。参考图片支持 PNG、JPEG、WebP，每张最多 32 MiB。
+`prompt` 不能为空，最多 32,000 个 UTF-8 字节。`file_path` 必须指向尚不存在的 `.png` 文件；目录可包含中文和空格。可选 `transparent_background`（默认关闭）、`size`（如 `1024x1024`）、`quality`（`auto`、`low`、`medium`、`high`），实际支持范围由服务决定。`referenced_image_paths` 支持 PNG、JPEG、WebP，每张最多 32 MiB。返回值必须是单张不超过 32 MiB 的 PNG。
 
 生成最多等待 600 秒。收到完整且格式符合要求的图片数据后才保存文件，不覆盖已有文件，不自动重试付费生成。失败会报告接口状态，取消或响应不完整时不会留下半成品图片。
 
