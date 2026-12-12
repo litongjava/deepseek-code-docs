@@ -144,7 +144,8 @@ export default defineConfig({
           { text: '提示词别名', link: '/cli/alias' },
           { text: 'MCP 服务', link: '/cli/mcp' },
           { text: '接入本机 Codex Node REPL', link: '/cli/codex-node-repl' },
-          { text: '联网搜索与深度研究', link: '/cli/web-search' }
+          { text: '联网搜索与深度研究', link: '/cli/web-search' },
+          { text: '读取网页与 PDF（WebFetch）', link: '/cli/web-fetch' }
         ] },
         { text: '自动化', items: [
           { text: '非交互模式', link: '/cli/non-interactive' },

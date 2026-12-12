@@ -29,7 +29,7 @@
 - `max_input_tokens`：发给分类器的上下文上限，默认 8192；实现按 UTF-8 字节估算，不是精确 token。
 - `failure_policy`：默认 `manual`；兼容读取旧的 `deny` 配置，有交互审批宿主时分类器异常统一转人工确认。
 
-`/permissions auto-config off` 关闭分类器；`auto` 仍会按上面的本地规则运行，未知工具转人工。
+`/permissions auto-config off` 关闭分类器。如果当前 CLI 会话正在使用 `auto`，也会切回 `ask`。想只用本地规则时，再执行 `/permissions auto`；需要分类的调用在交互式 CLI 中转人工确认。Desktop 的审批行为见[自动权限与分类器](../desktop/configuration/permissions.md#自动权限与分类器)。
 
 ### 支持的分类器传输
 
