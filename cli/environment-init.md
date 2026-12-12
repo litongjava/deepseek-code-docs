@@ -1,6 +1,10 @@
 # 初始化开发环境
 
-使用独立命令准备环境，无需配置模型：
+使用独立命令准备环境，无需配置模型。先预览，再按需选一个目标。正式安装会联网下载并执行安装程序，也可能修改 Shell 启动文件和项目配置。
+
+```bash
+dcl init-env all --dry-run
+```
 
 ```bash
 dcl init-env node
@@ -9,11 +13,11 @@ dcl init-env codegraph
 dcl init-env all
 ```
 
-支持 Windows、macOS 和 Linux。使用 `--dry-run` 查看将执行的步骤而不安装；使用 `-C` 指定 CodeGraph 要索引的项目目录。
+支持 Windows、macOS 和 Linux。使用 `-C` 指定 CodeGraph 要索引的项目时，请用绝对路径，或先进入项目再运行命令。`--dry-run` 不安装软件，但仍可能初始化 dcl 的数据目录。
 
 Node 初始化安装 nvm 和 Node LTS。Windows 使用 winget 安装 nvm-windows，激活 Node 时系统可能要求管理员权限；macOS 和 Linux 使用 nvm-sh，需要 bash、curl 和网络连接。已有 nvm 会复用。完成后打开新终端加载环境。
 
-Python 初始化将 Miniconda 安装到用户目录，创建名为 `dcl-python` 的 Python 3 环境，并初始化 shell。已有环境会复用。Windows 使用 x86_64 安装程序；macOS 和 Linux 根据 x86_64 或 ARM64 选择安装包。之后运行：
+Python 初始化在用户目录的 `miniconda3` 安装 Miniconda，通过 conda-forge 创建 `dcl-python` 环境。检测到该位置已有 conda 和环境中的 Python 时复用；目录存在却没有 conda 时会停止。Windows 使用 x86_64 安装程序并初始化 PowerShell；macOS 和 Linux 根据 x86_64 或 ARM64 选择安装包，初始化 bash 和 zsh。打开新终端后运行：
 
 ```bash
 conda activate dcl-python

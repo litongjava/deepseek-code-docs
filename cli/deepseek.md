@@ -10,7 +10,13 @@ DeepSeek 官方 API 同时提供 OpenAI 兼容接口和 **Anthropic 兼容接口
 curl -s https://api.deepseek.com/models -H "Authorization: Bearer $DEEPSEEK_API_KEY"
 ```
 
-截至 2026-10 返回 `deepseek-flash`（DeepSeek-V4.1-Flash，1M 上下文）和 `deepseek-v4-pro`，二者都声明支持 `anthropic_messages`。
+Windows PowerShell：
+
+```powershell
+Invoke-RestMethod https://api.deepseek.com/models -Headers @{ Authorization = "Bearer $env:DEEPSEEK_API_KEY" }
+```
+
+CLI 预设提供 `deepseek-flash` 和 `deepseek-v4-pro`。实际可用模型和协议以账号返回的信息为准。
 
 ## 配置
 
@@ -21,20 +27,34 @@ curl -s https://api.deepseek.com/models -H "Authorization: Bearer $DEEPSEEK_API_
 | `DEEPSEEK_API_KEY` | API Key |
 | `DEEPSEEK_BASE_URL` | 覆盖接口地址；使用 Anthropic 协议时设为 `https://api.deepseek.com/anthropic` |
 
-```bash
-export DEEPSEEK_API_KEY=<你的 API Key>
-export DEEPSEEK_BASE_URL=https://api.deepseek.com/anthropic
+在当前终端设置密钥。Bash：
 
-dcl -m deepseek-flash --api-format anthropic -p "Reply with exactly: pong" < /dev/null
+```bash
+read -rs -p 'DeepSeek API Key: ' DEEPSEEK_API_KEY; echo
+export DEEPSEEK_API_KEY
 ```
 
-- `--api-format anthropic` 指定使用 Messages 协议；不指定时 `deepseek` 模型默认走 OpenAI 协议。
+Windows PowerShell：
+
+```powershell
+$secret = Read-Host 'DeepSeek API Key' -AsSecureString
+$env:DEEPSEEK_API_KEY = [System.Net.NetworkCredential]::new('', $secret).Password
+```
+
+然后任选一种方式。下面的测试会发真实请求：
+
+```bash
+dcl -m deepseek-flash -p "只回复 pong"
+dcl -m deepseek-flash --api-format anthropic --base-url https://api.deepseek.com/anthropic -p "只回复 pong"
+```
+
+- `--api-format anthropic` 指定使用 Messages 协议；新建的临时 `deepseek` 模型默认走 OpenAI 兼容接口。第一条命令假设没有已保存的同名模型或地址覆盖。
 - 也可以用 `--base-url` 临时覆盖地址；它只对本次启动生效，不会写入配置。
 - 不要把 API Key 写在命令行参数里；如需使用其他变量名，用 `--api-key-env <变量名>`。
 
 ## 与官方 Anthropic 接口的差异
 
-DeepSeek 的兼容实现比 Anthropic 官方更严格：**同一轮的多个 `tool_result` 必须放在紧跟 `tool_use` 的同一条 user 消息里**，连续多条 user 消息不会被合并。`dcl` 已在发送前合并相邻同角色消息，因此模型一次并行调用多个工具（例如同时 Read 和 Bash）可以正常继续。旧版本会报 400，见[故障排查](./troubleshooting.md#tool-use-ids-were-found-without-tool-result)。
+并行工具的结果必须一起紧跟对应的调用。遇到 `tool_use ids were found without tool_result` 时，检查代理是否拆开了消息，见[故障排查](./troubleshooting.md#tool-use-ids-were-found-without-tool-result)。
 
 ## DeepSeek 相关的行为
 
@@ -44,4 +64,4 @@ DeepSeek 的兼容实现比 Anthropic 官方更严格：**同一轮的多个 `to
 
 ## 保存为提供商
 
-上面用环境变量启动的是临时提供商，不会写入配置，所以 `/model` 列不出它的模型。想长期使用、在多个模型之间切换，用 `/provider add` 保存一个提供商，见[模型与提供商](./providers.md)。
+未限定提供商且没有匹配的已保存模型时，上述命令使用临时连接，不写入配置。长期使用官方预设可输入 `/provider add deepseek`。需要 Messages 时请用上面的显式参数：即使通用向导补上了 `/anthropic`，重新加载地址含 `deepseek` 的手工连接时仍可能按 OpenAI 接口处理。切换网关前检查 `DEEPSEEK_BASE_URL`，它也可能覆盖已保存连接的地址。见[模型与提供商](./providers.md#启动参数)。
