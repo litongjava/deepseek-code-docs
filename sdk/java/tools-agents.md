@@ -26,22 +26,25 @@ public class InProcessTools {
 
     AgentOptions options = new AgentOptions()
         .cliPath("dcl")
-        .permissionMode(PermissionMode.BYPASS_PERMISSIONS)
+        .permissionMode(PermissionMode.DEFAULT)
+        .allowedTools("mcp__tools__weather")
         .mcpServer(SdkMcpServer.of("tools", weather));
 
     ResultMessage result = Agent.query("上海天气怎么样？", options, null);
-    System.out.println(result.getResult());
+    System.out.println(result.isError() ? result.getError() : result.getResult());
   }
 }
 ```
 
-工具抛出的异常会作为 `isError` 结果返回给 Agent，会话继续进行，模型可以据此换一种做法。
+示例返回固定天气，不访问外部服务。服务器名不能重复，同一服务器的工具名也不能重复。`ToolResult.text(...)` 返回文本，`ToolResult.error(...)` 主动报告失败。工具抛出的异常会作为 `isError` 结果返回给 Agent，不要把凭据放进异常消息。应用仍应在回调里校验参数和访问权限。
 
-使用 dcl 时，`SystemMessage.getTools()` 返回初始化消息中的工具名称清单。默认从第一次模型请求起便可直接使用 `TodoRead` 和 `TodoWrite`，按需目录中没有这两项。文件记忆通过普通文件工具维护；工具清单已移除 `memory_search` 和 `memory_ingest`。模型按需加载工具时，`ToolUseBlock.getName()` 返回 `ToolLoad`，`getInput().get("names")` 保留完整名称的数组，例如 `["ListDir","LSP"]`。名称区分大小写；若有未知或不可用的名称，dcl 在对应的 `tool_result` 中报告，整批都不会新增加载的工具。成功加载的新工具从下一次模型请求开始，按加载顺序追加在常驻工具之后。模型只看到一行确认，例如 `Loaded ListDir, LSP. Available from the next request.`。SDK 的 `ToolResultBlock.getContentText()` 仍保留结构化 JSON 文本；应用可按调用 ID 关联结果，再读取 `content`、`loaded_tools`、`already_available` 和 `tools`。
+`SystemMessage.getTools()` 返回初始化时的工具名称清单。`TodoRead`、`TodoWrite` 默认常驻；[文件记忆](/cli/memory)通过普通文件工具维护，不要调用旧的 `memory_search`、`memory_ingest`。
+
+按需加载时 `ToolUseBlock.getName()` 为 `ToolLoad`，`getInput().get("names")` 是完整名称数组，例如 `["LSP"]`。`ListDir` 默认不可用，不要把它加入这批请求；名称拼错或不可用会让整批加载失败。新定义从下一次模型请求起生效，见[工具目录与加载](/cli/tools#工具目录与加载)。模型只看到一行确认，SDK 的 `ToolResultBlock.getContentText()` 保留结构化 JSON 文本；按调用 ID 关联结果后读取 `content`、`loaded_tools`、`already_available` 和 `tools`。
 
 ## 子 Agent 与结构化输出
 
-`agent` 定义可以被委派的子 Agent，`jsonSchema` 让最终结果符合指定结构，直接得到可以解析的数据。
+`agent` 注册可供委派的子 Agent，不强制主模型一定调用它。`jsonSchema` 约束主回合最终结果；先检查 `isError()`，再读类型为 `Object` 的 `getStructuredOutput()`。
 
 ```java
 import java.util.Arrays;
@@ -63,7 +66,7 @@ public class Structured {
             "required", Arrays.asList("issues")));
 
     ResultMessage result = Agent.query("审查 src 目录并统计问题数量", options, null);
-    System.out.println(result.getStructuredOutput());
+    System.out.println(result.isError() ? result.getError() : result.getStructuredOutput());
   }
 }
 ```
@@ -77,3 +80,5 @@ AgentOptions options = new AgentOptions().cliPath("dcl").agent("coordinator", co
 ```
 
 该字段随 `initialize` 的 `agents.coordinator.skills` 发送，预加载作用于这个子代理。要在普通交互会话中也能调用模板，可用 `dcl skills state task-template user` 启用。
+
+`AgentDefinition.tools(...)` 和 `model(...)` 设置工具与模型，`set(...)` 传其他字段，最终由 CLI 校验。dcl 最多接收 100 个定义；每个定义的 `tools` 最多 256 项，`disallowedTools` 和 `skills` 各最多 100 项。`maxTurns` 必须大于 0，`mcpServers` 只能引用已配置的名称，不支持内联服务或 `background: true`。子代理不能显式选 `auto`，也不能在非 bypass 会话中自行切到 bypass。

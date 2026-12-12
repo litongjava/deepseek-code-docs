@@ -4,9 +4,8 @@ Java SDK（`agent-cli-sdk`）让 Java 程序直接驱动 `dcl`：在自己的服
 
 SDK 通过子进程启动 CLI，在标准输入输出上使用 [stream-json 控制协议](/cli/sdk)通信，因此：
 
-- **零依赖**：不依赖任何第三方库，支持 Java 8 及以上版本，可以放进任何现有工程。
-- **行为一致**：工具、权限、Hook、MCP 和会话都由 `dcl` 执行，与命令行使用时相同。
-- **不绑定具体 CLI**：任何实现了 stream-json 控制协议的可执行文件都可以使用。
+- SDK 本身支持 Java 8 及以上版本，无第三方运行时依赖；仍需单独安装 CLI。
+- `dcl` 负责会话和工具执行。注册的审批回调、Hook 和进程内 MCP 工具在 JVM 里运行。换用其他 CLI 时要核对其启动参数和控制协议。
 
 ## 能做什么
 
@@ -20,21 +19,15 @@ SDK 通过子进程启动 CLI，在标准输入输出上使用 [stream-json 控�
 
 ## 安装
 
+先[安装 dcl](/cli/install) 并[配置模型提供商](/cli/providers)。在 [SDK 源码仓库](https://github.com/litongjava/deepseek-code-java-sdk)根目录执行 `mvn clean install -DskipTests -Dgpg.skip` 安装到本地 Maven 仓库。然后在应用的 POM 中添加依赖，把 `agent.sdk.version` 属性设为所安装的版本：
+
 ```xml
 <dependency>
   <groupId>nexus.io</groupId>
   <artifactId>agent-cli-sdk</artifactId>
-  <version>使用最新发布的版本</version>
+  <version>${agent.sdk.version}</version>
 </dependency>
 ```
-
-也可以从源码安装到本地 Maven 仓库：
-
-```bash
-mvn clean install -DskipTests -Dgpg.skip
-```
-
-运行前先[安装 dcl](/cli/install) 并[配置模型提供商](/cli/providers)。
 
 ## 第一个程序
 
@@ -52,7 +45,7 @@ public class QuickStart {
     AgentOptions options = new AgentOptions()
         .cliPath("dcl")
         .cwd(new File("."))
-        .permissionMode(PermissionMode.ACCEPT_EDITS)
+        .permissionMode(PermissionMode.DEFAULT)
         .allowedTools("Read", "Grep", "Glob");
 
     ResultMessage result = Agent.query("总结 README.md 的内容", options, message -> {
@@ -61,13 +54,16 @@ public class QuickStart {
       }
     });
     System.out.println();
-    System.out.println("结果: " + result.getResult());
+    if (result.isError()) {
+      System.err.println(result.getError());
+      return;
+    }
     System.out.println("轮次: " + result.getNumTurns());
   }
 }
 ```
 
-`cliPath` 也可以省略，改用环境变量 `AGENT_CLI_PATH` 指定 CLI 路径。
+`cliPath` 也可以省略，改用 JVM 环境变量 `AGENT_CLI_PATH` 指定 CLI 路径。两者都没有时会抛出 `AgentException`。示例边收边打印回复，因此不再重复打印 `getResult()`。`allowedTools` 是预先允许的规则，不是限制可用工具的白名单。
 
 ## 选择提供商与模型
 
@@ -80,18 +76,9 @@ AgentOptions options = new AgentOptions()
     .model("deepseek-v4.1-flash");
 ```
 
-以 OpenCode Go 为例，它的模型分属四种协议，同一个提供商就能覆盖，切换模型即可：
+先用 `/provider add opencode-go` 或首次引导保存预设。四种协议对应的模型示例见[接入 OpenCode Go](/cli/opencode-go)。每次只选一个模型，多次调用 `model()` 会覆盖前一个值。
 
-```java
-.model("deepseek-v4.1-flash")  // Chat Completions
-.model("grok-4.7")             // Responses
-.model("minimax-m3")           // Messages
-.model("gemini-4-argon")       // Gemini
-```
-
-提供商需要先在 CLI 里保存，例如运行 `/provider add opencode-go`，或首次启动时选择 OpenCode Go，详见[接入 OpenCode Go](/cli/opencode-go)。
-
-SDK 启动的子进程继承当前 JVM 的环境变量，因此在启动 JVM 前设置 `OPENCODE_API_KEY` 即可。需要从别处注入时用 `env("OPENCODE_API_KEY", key)`；SDK 不保存提供商配置，也不读取或缓存 Key。
+如果提供商配置引用 `OPENCODE_API_KEY`，在启动 JVM 前设置该变量，子进程会继承。也可以用 `env("OPENCODE_API_KEY", key)` 覆盖子进程环境；值会保留在 `AgentOptions` 的环境变量表中，不要记录或公开这个对象。
 
 ## 接下来
 

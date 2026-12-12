@@ -2,7 +2,7 @@
 
 ## 一次性查询
 
-`Agent.query` 启动 CLI，完成一个任务后退出。传入回调可以边生成边处理消息，返回值是最后的 `ResultMessage`；不传回调的重载返回完整的消息列表。
+`Agent.query(prompt, options, consumer)` 启动 CLI，把消息交给回调，读到**第一条** `ResultMessage` 就返回并关闭连接。不需要回调时传 `null`。两参数的 `Agent.query(prompt, options)` 返回到该结果为止的消息列表。若还要接收后台任务唤醒后的结果或输入建议，请用长连接。
 
 ## 多轮会话
 
@@ -27,32 +27,41 @@ public class Conversation {
           System.out.println("会话: " + message.getSessionId() + "，模型: " + ((SystemMessage) message).getModel());
         }
         if (message instanceof ResultMessage) {
-          System.out.println(((ResultMessage) message).getResult());
+          ResultMessage first = (ResultMessage) message;
+          if (first.isError()) {
+            System.err.println(first.getError());
+            return;
+          }
+          System.out.println(first.getResult());
         }
       }
 
       client.query("列出构建命令");
       ResultMessage second = client.awaitResult(null);
-      System.out.println(second.getResult());
+      System.out.println(second.isError() ? second.getError() : second.getResult());
       System.out.println("上下文: " + client.getContextUsage().get("totalTokens") + " tokens");
     }
   }
 }
 ```
 
+`client.query(...)` 返回本条消息的 UUID，不是会话 ID。可传字符串或内容块列表，见 [SDK 输入格式](/cli/sdk#宿主发送的消息)。`query(prompt, sessionId)` 只能指定当前会话，不能切换会话。连续发送的普通文本可能在本轮工具结束后作为[引导消息](/cli/sdk#回合进行中的用户消息)交付，不保证每次发送都单独产生一个结果。需要严格一问一答时，先读完上一轮。
+
 ## 读取消息的方式
 
 - `receiveResponse()`：到下一条 `ResultMessage`（含）为止的消息，最常用。
 - `receiveMessages()`：直到 CLI 结束的全部消息。
 - `awaitResult(consumer)`：把消息交给回调，并返回这一轮的结果。
-- `nextMessage(timeout, unit)`：带超时地取下一条消息，适合接入自己的事件循环。
+- `nextMessage(timeout, unit)`：超时或读完都可能返回 `null`，用 `isFinished()` 区分；调用方需处理 `InterruptedException`。
+
+这些方法消费同一个队列，只用一个读取者。`awaitResult` 收到错误结果也会返回，要检查 `isError()`；没有结果就断流会抛出 `AgentException`。不再需要发送消息或响应回调时，可用 `endInput()` 结束输入并继续读取；`close()` 最多先等 10 秒，再关闭传输并尝试终止进程，不保证后台工作全部完成。`getExitCode()` 尚未取得退出码时为 `null`。
 
 ## 消息类型
 
 - `SystemMessage`：系统事件，`isInit()` 时包含会话 ID 和模型。
 - `AssistantMessage`：助手回复，`getText()` 取文本，内容块包括文本、思考和工具调用。
 - `UserMessage`：用户消息和工具结果。
-- `ResultMessage`：一轮结束，包含结果文本、轮次和结构化输出。
+- `ResultMessage`：一轮结束。用 `getSubtype()`、`getError()` 检查失败，`getNumTurns()`、`getDurationMs()`、`getUsage()` 查看本轮统计，`getTotalCostUsd()` 是会话累计费用。工具拒绝见 `getRaw().get("permission_denials")`。
 - `StreamEvent`：开启 `includePartialMessages(true)` 后收到的增量事件，`getTextDelta()` 取增量文本，适合打字机效果。
 
 接收 dcl 的输入建议时，同时设置 `initializeField("promptSuggestions", true)` 和 `includeRawFrames(true)`。有可用建议时，`RawMessage.getType()` 为 `prompt_suggestion`，`getRaw().get("suggestion")` 是建议文本，`getSessionId()` 标识会话。建议可在本轮 `result` 之后到达；在长连接上用 `nextMessage(...)` 或 `receiveMessages()` 继续读取。恢复时 dcl 可再次发送尚有效的建议，无需发起新的模型请求。
@@ -115,4 +124,4 @@ class ShellTasks {
 
 使用 dcl 时，会话 ID 可从 `SystemMessage` 或 `ResultMessage` 的 `getSessionId()` 取得。恢复或交接会话会沿用保存的提供商和模型，需要切换时再显式指定模型。
 
-在与 SDK 子进程相同的数据目录下，用 `dcl sessions list` 查看已保存会话，用 `dcl sessions export <id> --output session.jsonl` 导出其中一个。自定义目录时，两条命令都加上相同的 `--data-dir`。dcl 用 `global.db` 保存清单，用 `data/sessions/<storage_key>/session.db` 保存各会话历史。升级前的 `deepseek_code.db` 仍供旧版读取，新布局从空清单开始。导出文件是带 `header` 和校验记录 `end` 的 v1 JSONL 快照，需与实时 stream-json 消息分开读取。记录种类和校验步骤见[导出一个会话](/cli/data-directory#导出一个会话)。
+在与 SDK 子进程相同的数据目录下，用 `dcl sessions list` 查看已保存会话，用 `dcl sessions export <id> --output session.jsonl` 导出其中一个。自定义目录时，两条命令都加上相同的 `--data-dir`。导出的是 JSONL 快照，不是实时 stream-json 消息。[数据目录与会话导出](/cli/data-directory#导出一个会话)说明分库位置、旧库处理和快照校验。

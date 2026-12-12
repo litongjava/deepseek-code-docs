@@ -2,7 +2,7 @@
 
 ## 工具权限
 
-`canUseTool` 让 Java 代码决定每一次需要确认的工具调用。没有设置时，需要确认的调用都会被拒绝，默认就是安全的。
+`canUseTool` 只处理 CLI 发给宿主的审批请求。没设置时 SDK 会拒绝这些请求，**不会拦截本来就允许的操作**。不指定模式时 dcl 普通新会话默认 `auto`；示例显式选择 `DEFAULT`（`ask`），只批准发来确认的 `Read` 请求。若要禁止某个工具，用 `disallowedTools`，不要靠检查命令中的某个子串。
 
 ```java
 import java.util.Map;
@@ -16,24 +16,23 @@ import nexus.io.agent.sdk.permission.ToolPermissionContext;
 public class Permissions {
   public static AgentOptions options() {
     CanUseTool policy = (String toolName, Map<String, Object> input, ToolPermissionContext context) -> {
-      if ("Bash".equals(toolName) && String.valueOf(input.get("command")).contains("rm -rf")) {
-        return PermissionResult.deny("禁止删除目录");
+      if ("Read".equals(toolName)) {
+        return PermissionResult.allow();
       }
-      if ("Write".equals(toolName)) {
-        // 允许，并采纳 CLI 建议的会话规则，之后同类写入不再询问
-        return PermissionResult.allow(input, context.getSuggestions());
-      }
-      return PermissionResult.allow();
+      return PermissionResult.deny("未批准该操作");
     };
     return new AgentOptions()
         .cliPath("dcl")
         .permissionMode(PermissionMode.DEFAULT)
+        .disallowedTools("Bash")
         .canUseTool(policy);
   }
 }
 ```
 
 - `PermissionResult.allow(updatedInput)`：允许，并改写工具输入。
+- `PermissionResult.allow(updatedInput, updatedPermissions)`：附带权限更新。`context.getSuggestions()` 只是建议，可能为空。先核对规则、适用范围和保存位置，不要自动接受整批建议。
+- `WebFetchHttp`：从 `context.getHttpScopes()` 返回的可选范围中让用户选择，例如只允许一次用 `PermissionResult.allowHttp(HttpScope.ONCE)`，枚举位于 `nexus.io.agent.sdk.permission`。普通 `allow()` 不够。`AskUserQuestion` 也有[专用回复格式](/cli/sdk#dcl-发给宿主的控制请求)。
 - `PermissionResult.deny(message)`：拒绝，模型会读到原因并调整做法。
 - `PermissionResult.denyAndInterrupt(message)`：拒绝并结束整个回合。
 
@@ -73,4 +72,4 @@ public class Hooks {
 }
 ```
 
-`HookMatcher.of` 按工具名匹配，`HookMatcher.all` 匹配全部工具，`withTimeout` 设置回调的超时秒数。
+这只是按命令前缀拒绝的示例，不会弹出审批框，也不能当作完整的推送限制。`HookMatcher.of` 在这里按工具名匹配，`HookMatcher.all` 匹配该事件的全部工具，`withTimeout` 把超时秒数传给 CLI。CLI 取消回调时 SDK 尝试中断执行线程；回调中的阻塞操作仍应设置自己的超时。
