@@ -61,7 +61,7 @@ export default defineConfig({
         { text: '浏览器调试', link: '/desktop/development/browser' },
         { text: '源码与接口导航', link: '/desktop/development/source' },
         { text: 'Code 提示词与隐私适配', link: '/desktop/development/code-prompt' },
-        { text: 'Super Agent 架构规范', link: '/cli/super-agent' },
+        { text: 'Super Agent 架构规范', link: '/cli/super-agent#architecture' },
         { text: '测试与故障排查', link: '/desktop/development/troubleshooting' }
       ] },
       { text: '维护与参考', collapsed: true, items: [
@@ -177,7 +177,7 @@ export default defineConfig({
           { text: '本地协调与运行中的会话', link: '/cli/local-coordination' },
           { text: '会话 Worker 与进程模型', link: '/cli/session-worker-and-processes' },
           { text: '代理团队', link: '/cli/agent-teams' },
-          { text: 'Super Agent 架构规范', link: '/cli/super-agent' }
+          { text: 'Super Agent', link: '/cli/super-agent' }
         ] },
         { text: '实战与参考', items: [
           { text: '用 dcl 修复开源项目 Issue', link: '/cli/case-qwerty-learner' },
