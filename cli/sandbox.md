@@ -1,6 +1,6 @@
 # 沙箱
 
-模型通过 `Bash` 或 `Python` 执行的命令在操作系统级的隔离环境中运行：除了允许的目录，文件系统只读；网络可以完全关闭，或只允许访问指定域名。沙箱默认开启，模式为 `workspace-write`。
+沙箱限制模型通过 `Bash` 或 `Python` 启动的进程能写哪些目录、能否联网。默认模式为 `workspace-write`，但**默认开启不保证已有隔离**。先用 `/status` 查看 `Sandbox`；没有可用后端时，默认配置会[在沙箱外运行](#平台没有可用的沙箱时)。
 
 | 平台 | 实现 |
 |---|---|
@@ -16,7 +16,7 @@ Linux 上，命令还运行在独立的用户命名空间中。另有 seccomp �
 
 | 模式 | 子进程可写 | 网络 | dcl 自己的写文件工具 |
 |---|---|---|---|
-| `read-only` | 只有系统临时目录 | 默认关闭，配置了 `network` 时按配置 | `Write`、`Edit`、`MultiEdit`、`NotebookEdit`、`ApplyPatch`、`SearchReplace`、`GlobReplace`、`Delete` 一律拒绝 |
+| `read-only` | 只有系统临时目录 | 默认关闭，配置了 `network` 时按配置 | 拒绝 `Write`、`Edit`、`MultiEdit`、`NotebookEdit`、`ApplyPatch`、`SearchReplace`、`GlobReplace`、`Delete` 和 `McpInstall`；获准的计划文件除外 |
 | `workspace-write`（默认） | 项目目录、系统临时目录、`filesystem.allowWrite`，[受保护文件夹](#受保护文件夹)除外 | 按 `network` 配置，默认开放 | 照常，受权限检查 |
 | `danger-full-access` | 不限制，命令不进沙箱 | 不限制 | 照常，受权限检查 |
 
@@ -46,7 +46,7 @@ Sandbox not active: install bubblewrap (bwrap) and allow unprivileged user names
 
 显式设置了 `mode`（`danger-full-access` 除外）或 `"enabled": true` 时，后端不可用会让 `Bash` 和 `Python` 直接报错，不会偷偷在沙箱外执行。
 
-默认开启时，交互式 PTY（`interaction: "pty"`）命令不进沙箱；显式开启沙箱时 PTY 命令被拒绝。
+默认开启时，交互式 PTY（`interaction: "pty"`）命令不进沙箱；显式开启沙箱时 PTY 命令被拒绝。WSL 命令也不能与已生效的沙箱策略组合。`plan` 权限模式不允许启动 PTY，即使关闭沙箱也一样。
 
 ### 默认开启后的影响
 
@@ -76,7 +76,7 @@ Sandbox not active: install bubblewrap (bwrap) and allow unprivileged user names
 ```json
 {
   "sandbox": {
-    "filesystem": { "allowWrite": ["/home/you/.cache/pip"] }
+    "filesystem": { "allowWrite": ["/path/to/build-cache"] }
   }
 }
 ```
@@ -101,7 +101,7 @@ Sandbox not active: install bubblewrap (bwrap) and allow unprivileged user names
   "sandbox": {
     "filesystem": {
       "allowWriteProtected": [".git"],
-      "protect": ["secrets", "/home/you/.ssh"]
+      "protect": ["secrets", "/path/to/private-config"]
     }
   }
 }
@@ -110,7 +110,7 @@ Sandbox not active: install bubblewrap (bwrap) and allow unprivileged user names
 - `allowWriteProtected`：放开默认名单中的某几项。
 - `protect`：追加只读路径。相对名称作用于每个可写目录的最上层，绝对路径按原样保护。
 
-`Write`、`Edit` 等 dcl 自己的写文件工具不受沙箱限制，但修改这些文件夹（以及 `.vscode`、`.idea`、shell 配置文件）始终需要确认。
+这些挂载限制针对子进程，不是 `Write`、`Edit` 等直接编辑工具的授权清单。直接编辑要分别检查 `read-only` 限制和[受保护的编辑路径](./permissions.md#始终需要确认的位置)。
 
 ## 网络
 
@@ -118,7 +118,7 @@ Sandbox not active: install bubblewrap (bwrap) and allow unprivileged user names
 |---|---|
 | 不设置 `network` | 网络和平时一样（`read-only` 模式下断网） |
 | `"network": "deny"` | 完全断网 |
-| `network.allowedDomains` | 只能访问列出的域名，其他域名需要你批准 |
+| `network.allowedDomains` | 列出的域名直接放行，其他域名按当前权限模式判断 |
 | `network.deniedDomains` | 列出的域名一律拒绝，优先于允许列表 |
 
 ```json
@@ -133,10 +133,10 @@ Sandbox not active: install bubblewrap (bwrap) and allow unprivileged user names
 ```
 
 - `*.example.com` 匹配所有子域名，但不匹配 `example.com` 本身。
-- 权限规则中的 `WebFetch(domain:...)` 放行规则也会加入允许列表，和 Claude Code 一样。
+- 只有设置了 `allowedDomains` 时，才会合并上述三个沙箱设置文件中的 `WebFetch(domain:...)` 放行规则。只设 `deniedDomains` 时，其余主机默认允许。
 - 命令本身没有网络，只能通过 dcl 在本机启动的过滤代理（HTTP/CONNECT）访问外部；dcl 会为命令设置 `HTTP_PROXY`、`HTTPS_PROXY`。不经过代理的连接会失败。`Python` 进程使用同一套代理环境变量。
 
-Bash 或 Python 访问允许列表之外的主机时，dcl 在输入框的位置询问：
+Bash 或 Python 访问允许列表之外的主机且权限模式要求人工确认时，dcl 在输入框的位置询问：
 
 ```text
 Network request outside of sandbox
@@ -149,7 +149,7 @@ Network request outside of sandbox
 ```
 
 - 选第 2 项会把 `WebFetch(domain:pypi.org)` 写入项目的 `.agents/settings.local.json`，之后自动加入允许列表。
-- 没有人可以回答时（例如 `-p` 模式），这个主机被拒绝。被拒绝的请求返回 403，`Bash` 或 `Python` 的结果会列出被拦截的主机，模型可以据此请你放行，而不是反复猜测。
+- 仍需确认但没有人可以回答时（例如普通 `-p` 模式），这个主机被拒绝。被拒绝的请求返回 403，`Bash` 或 `Python` 的结果会列出被拦截的主机。
 - 配置了允许列表时，同一轮里的多个 `Bash`/`Python` 调用依次执行，以便逐个询问。
 - `auto` 权限模式下，到公网主机 443 端口的连接（https）不询问，直接放行；明文 http、其他端口和本地/内网主机仍按 [自动权限模式](./auto-mode.md) 的规则交给分类器或询问你。`deniedDomains` 中的主机始终被拒绝。
 
@@ -158,7 +158,7 @@ Network request outside of sandbox
 `Python` 和 `Bash` 使用同一个沙箱策略，但绕过了 shell：dcl 把解释器本身交给 `bwrap` 或 `sandbox-exec`，再追加 `-X utf8 -u <script>`。因此：
 
 - 开启沙箱后，Python 不会成为未隔离的旁路；网络允许列表、主机审批和被拦截主机列表与 Bash 相同。
-- Windows 上 dcl 明确返回“不支持沙箱”，Python 调用直接失败，不会偷偷在沙箱外执行。
+- Windows 没有可用后端。显式要求隔离时 Python 调用报错；沿用默认设置时则在沙箱外执行。
 - 临时脚本写在系统临时目录；`save_name` 的草稿写在 `<工作区>/temp/`。写入发生在启动子进程之前，由 dcl 完成；沙箱内只需要能读脚本。`save_name` 仍被限制在工作区 `temp/` 下并拒绝符号链接。
 - Python 不提供 `dangerouslyDisableSandbox`。确实需要绕过沙箱时，改用 `Bash` 并显式设置该参数，或调整 `sandbox.mode`。
 
@@ -174,7 +174,7 @@ Network request outside of sandbox
 
 此后这类调用会直接失败。
 
-以 `--full-access` 启动时，所有 Bash 和 Python 调用都在沙箱之外运行，见[完全访问](./permissions.md#完全访问)。
+普通 `bypass` 不关闭沙箱。以 `--full-access` 启动且当前仍在 `bypass` 时，Bash 和 Python 才会因此在沙箱外运行，见[完全访问](./permissions.md#完全访问)。
 
 ## 常见错误
 

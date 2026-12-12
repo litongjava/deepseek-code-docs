@@ -31,9 +31,9 @@ Here is DeepSeek Code's plan:
  ctrl+g to edit in vi · ~/.../tasks/plans/....md
 ```
 
-- **1. Yes, auto-accept edits**：批准计划，之后的文件修改直接放行（`accept-edits` 模式）。已经配置[自动权限模式](./auto-mode.md)时，这一项是"Yes, and use auto mode"，批准后切换到 `auto` 模式。
+- **1. Yes, auto-accept edits**：批准计划，进入 `accept-edits`，自动接受普通编辑，受保护路径仍要检查。[分类器](./auto-mode.md)已配置且可用时，这一项显示 `Yes, and use auto mode`，批准后进入 `auto`。仅仅默认使用 Auto 不会启用分类器。
 - **从 bypass 进入计划模式**：第 1 项显示 `Yes, return to bypass mode`，批准后返回 bypass。第 2 项仍可选择手动审批。返回选项优先于 Auto；前台和后台任务接管使用同一份会话记录。直接以 Plan 启动或从其他模式进入时，保留普通审批选项。
-- **2. Yes, manually approve edits**：批准计划，每次修改文件仍然询问。
+- **2. Yes, manually approve edits**：批准计划，进入 `ask`，未授权的修改仍需确认。
 - **3. Tell DeepSeek Code what to change**：选中后直接输入修改意见，按 `Enter` 发给模型，它会修改计划后再次请求审批；按 `Shift+Tab` 则在批准计划的同时把这段话交给模型（按第 2 项的方式批准）。
 - **`Ctrl+G`**：用 `$VISUAL`、`$EDITOR` 或 `vi` 打开计划文件修改，保存后模型会重新读取并再次请求审批。
 - **`Esc`**：拒绝计划，对话记录里显示 `⎿ User rejected DeepSeek Code's plan:` 和框起来的计划，这一轮停止，仍然停留在计划模式。
@@ -44,7 +44,8 @@ Here is DeepSeek Code's plan:
 
 ## 计划期间能做什么
 
-- **可以**：读文件、搜索、列目录、联网查资料，以及执行未被危险命令过滤器拒绝的 Shell 命令，包括构建、测试和安装依赖。Git 查询（如 `git status`、`git diff`、`git log`）通过 `Bash` 执行。`Read`、`Glob`、`Grep` 可以访问当前项目之外的文件和目录，无需先添加工作目录；操作系统访问权限和显式工具规则仍然适用。
+- **可以**：读文件、搜索、列目录、联网查资料、委派调查和执行下述非危险 Shell 命令。`Read`、`Glob`、`Grep` 可以访问当前项目之外的文件和目录，无需先添加工作目录；操作系统访问权限和显式工具规则仍然适用。
+- **不可以**：启动交互式 PTY、用 `TaskInput` 向已有任务写入、调用 `Python` 或 `SSH`、用 `TodoWrite` 或 `TaskCreate`、`TaskUpdate` 修改执行清单。显式放行不会解除 Plan 边界。
 - **直接编辑工具**：`Edit`、`Write` 等在计划期间可以修改本会话的计划文件；子代理也可以修改直属父代理的计划文件。计划保存在[数据目录](./data-directory.md)的 `tasks/plans/` 下。Shell 命令可能生成文件或修改依赖，Plan 并非文件系统只读沙箱。
 
 `EnterPlanMode` 返回的 `planFilePath` 可直接用于 Read、Write、Edit，无需把整个数据目录加入工作目录。Windows 的正反斜杠、盘符大小写和扩展路径前缀可以等价使用。切换权限模式后仍可访问本会话的计划文件，访问按当前权限模式检查。子代理可直接读取、修改直属父代理的计划文件，用于审阅和完善计划；Plan 中对其他独立会话的计划文件仅允许读取。
@@ -53,11 +54,11 @@ Here is DeepSeek Code's plan:
 
 Plan 中 `WebFetch` 访问新的公网域名默认直接执行，无需确认，不会因此切换到 Auto 或保存域名授权。显式 ask/deny 规则、工具禁用、Hook 和沙箱限制仍然有效。
 
-本机和内网地址仍请求本次访问审批；批准后可访问本地 HTTP/HTTPS 服务，状态继续保持 Plan。
+本机和内网地址仍请求本次访问审批，批准后继续保持 Plan。实际发送[明文 HTTP](./web-fetch.md#明文-http-的四档授权) 还需单独授权，公网也一样。
 
 ### MCP 工具
 
-MCP 工具的 `annotations.readOnlyHint` 缺省时按 `true` 处理，因此 CodeGraph 等未提供这一字段的工具也可以用于规划调查。布尔值 `true` 同样允许；显式 `false` 或字段类型不正确时，Plan 会拒绝调用。显式 ask、deny 和禁用工具的设置仍然适用。该默认值用于 Plan 的 MCP 判断，不会改变其他权限模式的审批方式。
+Plan 允许只读 MCP 调查，例如 CodeGraph。是否只读由服务声明决定；缺省按只读处理，显式 `false`、类型错误或 `node_repl` 则拒绝。Auto 也使用这个[只读判定](./mcp.md#使用服务的工具)，但非只读调用通常是询问而非直接拒绝。
 
 `--dangerously-skip-permissions` 指定的是启动权限模式。之后进入计划模式或手动切换到 auto，工具会遵守当前模式。`ExitPlanMode` 用于审批当前处于计划模式的会话；已切换到其他模式时，需要先重新进入计划模式。
 
@@ -70,10 +71,10 @@ MCP 工具的 `annotations.readOnlyHint` 缺省时按 `true` 处理，因此 Cod
 - PowerShell 查询：`Get-ChildItem`、`Get-Content`、`Select-String`、`Select-Object`、`Out-String` 等；
 - 构建与测试：`cargo build`、`cargo test`、`npm run build`、`npm test`；
 - 安装依赖：`npm install`；
-- CodeGraph 索引：`codegraph init --yes "../reference-library"`，已初始化的目录可用 `codegraph index "../reference-library"` 更新。外部参考目录同样适用，无需退出 Plan 或先添加工作目录；索引工具可生成自身的索引及配置文件。建议在命令中明确指定目标目录；
+- [初始化或更新外部参考目录的 CodeGraph 索引](./mcp.md#plan-中初始化参考目录索引)，仍须有目录写入权限；
 - 任何程序的 `--version`。
 
-Plan 使用共用的危险命令过滤器拦截破坏性命令，例如删除系统目录、格式化磁盘和关机。显式 ask 规则仍要求确认，显式 deny 或禁用工具仍然拒绝；没有交互审批入口时，要求确认的调用不会自动执行。管道、重定向和脚本块不再仅因语法形式而要求审批。
+命中[危险规则](./dangerous-commands.md)时直接拒绝，不能单次批准。受[GitHub 写入规则](./permissions.md#github-工具与-bash-中的-gh-怎么选)约束的 `gh` 命令也不是普通查询。管道、重定向和脚本块不会仅因语法形式要求审批，但显式询问、拒绝、工具禁用和[沙箱](./sandbox.md)仍然有效。没有审批入口时，需要确认的调用不执行。
 
 ### 子代理协作
 

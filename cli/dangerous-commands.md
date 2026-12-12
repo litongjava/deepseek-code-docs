@@ -21,10 +21,10 @@ CLI、Desktop、Worker 使用同一套规则。匹配按命令位置、参数和
 - `docker rm -f`（或 `--force`）；`docker system prune`。
 - `nc`、`netcat` 的 `-e` 选项。
 
-会检查 `&&`、`;`、换行和管道中的各个命令，检查 `$()` 和反引号中的命令替换，以及常见 Shell 的 `-c`、`/c`、`-Command` 参数。`sudo`、`env`、`command`、`exec`、`nohup`、`xargs` 和 `find -exec` 的常见命令包装也会检查。嵌套 Shell/命令替换超过 8 层会命中规则。
+会检查 `&&`、`;`、换行和管道中的各个命令，检查 `$()` 和反引号中的命令替换，以及常见 Shell 的 `-c`、`-lc`、`-ic`、`/c`、`/k`、`-Command` 参数。`sudo`、`env`、`command`、`exec`、`nohup`、`xargs` 和 `find` 的 `-exec`、`-execdir`、`-ok`、`-okdir` 包装也会检查。嵌套 Shell/命令替换超过 8 层会命中规则。
 
 ## 边界
 
 这是明确的语法规则列表，**未命中不等于安全**。它不读取未知脚本内容，不分析 Python/Node 等语言代码，不解码编码命令，不展开变量、别名、Shell 函数，也不是完整的 Bash、CMD 或 PowerShell 语法分析器。用户配置的 ask/deny、Hook 和操作系统沙箱是独立检查。
 
-Plan 模式拒绝命中的命令。Bypass 跳过此规则；完全访问还会跳过显式 deny 和沙箱。其他模式的实际审批行为见[权限模式](./permissions.md)。规则不改变命令本身的退出码或操作系统权限。
+命中的 Shell 命令在 `plan` 下直接拒绝；`ask`、`accept-edits`、`auto` 要求逐次确认，不能用会话 Bash 授权代替；`dont-ask` 拒绝仍需确认的调用。普通 `bypass` 跳过危险命令检查，但不关闭沙箱，也不忽略显式拒绝。与完全访问的区别见[权限模式](./permissions.md#完全访问)。规则不改变操作系统权限。

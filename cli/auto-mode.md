@@ -1,23 +1,22 @@
 # 自动权限模式
 
-`auto` 是“确定性规则 + 可选分类器”的模式，不是每个工具都问模型。
+`auto` 是普通新会话的默认权限模式。先用本地规则判断，只有部分调用才用可选的分类模型。**切换到 Auto 不等于开启分类器。**
 
 ## 规则
 
-- **直接放行**：只读工具；普通 `Write`、`Edit`、`MultiEdit`、`NotebookEdit`、`ApplyPatch`；未命中危险规则的 `Bash` / `PowerShell`；`TodoWrite`、`TaskCreate`、`TaskUpdate`；MCP 只读；`GitHub` 读；`Config` 读；`Agent` / `Task` / `team`；`SendMessage`；`TaskStop`；`SearchReplace` / `GlobReplace`；访问公网主机默认端口的 https `WebFetch`；沙箱中的命令经允许列表之外的主机建立的 https 连接（443 端口）。
-- **人工确认**：危险 `Bash` / `PowerShell`；受保护路径编辑（`.git`、`.agents`、`.vscode`、`.idea`、`.claude`、`.deepseek-code`、`.gitconfig`、`.bashrc`、`.zshrc`、`.mcp.json` 等）；本地/内网 `WebFetch` 和沙箱主机；MCP 写；`GitHub` 写；`Config` 写；`Delete`；`cron` / `CronCreate` / `CronDelete` / `ScheduleWakeup`；显式 `Confirm` 和 `requires_confirmation`。
-- **分类器**：未归类的未知工具；公网的 http `WebFetch`、非默认端口的 https `WebFetch`，以及沙箱命令访问允许列表之外主机的 http 或其他端口连接；`SkillCreate` / `SkillUpdate`。分类器拒绝、超时、传输失败、无效返回、输入超限或未配置时，转人工确认。
-- **直接拒绝**：显式 `Deny`、工具禁用。
+显式拒绝和工具禁用直接生效，显式询问仍要求确认。没有单独授权时：
 
-未命中危险规则不代表脚本已经审计。`python`、`awk`、未知脚本仍属于普通 Shell，直接放行。
+- **直接放行**：只读工具、普通文件编辑、未命中[危险规则](./dangerous-commands.md)的 Bash / PowerShell、`TodoWrite`、`TaskCreate`、`TaskUpdate`、只读 MCP 和 `GitHub` 操作、`Config` 读取、`Agent`、`team`、`SendMessage`、`TaskStop`。`WebFetch` 访问公网标准端口 HTTPS 通常直接放行。沙箱代理也允许这类连接超出允许列表，但仍执行[沙箱拒绝列表](./sandbox.md#网络)。
+- **人工确认**：危险 Shell 命令、[受保护路径编辑](./permissions.md#始终需要确认的位置)、本机或内网 `WebFetch`、非只读 MCP、`GitHub` 和 `Config` 写入、`CronCreate`、`CronDelete`、`ScheduleWakeup`。MCP 是否只读由服务元数据决定，`node_repl` 不算只读。
+- **交给分类器**：未归类的工具（例如未授权的 `Python`）、未预先放行的公网 HTTP 或非默认端口 HTTPS `WebFetch`，以及沙箱代理需要判断的其他连接（包括本机、内网、明文或其他端口）。`WebFetch` 真正发出明文请求前还需[单独授权](./web-fetch.md#明文-http-的四档授权)。
 
-在 `auto` 下，直接调用 `GitHub` 工具写入仍要审批；在 Bash 或 PowerShell 里运行 `gh pr create` 等命令则按普通 Shell 规则判断，不强制改用 `GitHub`。其他模式的区别见[权限模式与工具审批](./permissions.md#权限模式)。
+未命中危险规则不代表脚本已经审计。用 Bash 运行 `python`、`awk` 或其他脚本仍按 Shell 判断，和直接调用 `Python` 工具不同。Auto 不采用针对 Bash、PowerShell、Browser、SSH、Agent、Task 或 team 的整类或带通配符的宽泛放行规则；危险 Shell 命令即使匹配具体放行规则仍须确认。
+
+在 Shell 中运行 `gh` 与直接调用 `GitHub` 的审批不同，见[GitHub 写入规则](./permissions.md#github-工具与-bash-中的-gh-怎么选)。
 
 ## 配置分类器（可选）
 
-`auto` 不要求先配置分类器。没有配置时，未知工具直接转人工，不会回退到 `ask`，也不会让启动失败；配置后，未知工具才发分类请求。
-
-在交互模式里：
+不配置也能启动和使用 `auto`，不会因为缺少分类器而跳过此模式。要启用分类器，在交互会话里输入：
 
 ```text
 /permissions auto-config set {"enabled":true,"classifier":{"kind":"current"}}
@@ -26,17 +25,16 @@
 
 - `classifier.kind`：`current` 使用当前会话的模型；`named` 配合 `provider_id`、`model_id` 指定另一个模型。
 - `timeout_ms`：单次判断的超时，100 到 60000，默认 15000。
-- `max_input_tokens`：发给分类器的上下文上限，默认 8192；实现按 UTF-8 字节估算，不是精确 token。
+- `max_input_tokens`：256–32768，默认 8192；按 UTF-8 字节估算，不是精确 token。
 - `failure_policy`：默认 `manual`；兼容读取旧的 `deny` 配置，有交互审批宿主时分类器异常统一转人工确认。
 
 `/permissions auto-config off` 关闭分类器。如果当前 CLI 会话正在使用 `auto`，也会切回 `ask`。想只用本地规则时，再执行 `/permissions auto`；需要分类的调用在交互式 CLI 中转人工确认。Desktop 的审批行为见[自动权限与分类器](../desktop/configuration/permissions.md#自动权限与分类器)。
 
 ### 支持的分类器传输
 
-分类器支持：
+分类器需要已启用的文本模型和可用的 API Key。支持：
 
-- 直连 OpenAI Chat Completions；
-- 直连 Anthropic Messages；
+- 没有 `builtinId` 的 OpenAI Chat Completions 或 Anthropic Messages 直连提供商；
 - `openai-responses`：
   - `builtinId=openai` + `model.api=openai-responses`；
   - 普通 provider（没有 `builtinId`）+ `model.api=openai-responses`。
@@ -51,7 +49,7 @@ dcl -m deepseek-flash --api-format anthropic --permission-mode auto -p "创建 h
 
 交互模式里用 `/permissions auto` 切换。也可以在工具审批菜单选择启用并切换到 Auto；首次配置会选择当前模型及 `manual` 失败策略，已有分类器、超时和预算配置保持不变。成功提交后，状态栏即时显示 Auto 模式。
 
-分类器超时、传输失败、无效返回、输入超限或分类器配置不可用时，前台终端、连接前台的 worker 及 SDK 审批宿主都会收到人工审批请求，旧配置中的 `deny` 也不会跳过这一步。没有审批宿主时保持不执行，并说明原因。分类器返回 `deny` 表示不能自动批准，同样转人工确认；明确的 deny 规则、工具禁用和 Plan 模式边界仍然直接生效，不会被人工回退绕过。缺少可验证的用户授权记录时也请求人工确认，而不是中止整轮。
+分类器未配置、不可用、超时、返回无效、输入超限、缺少可验证的用户授权或返回 `deny`，都表示**不能自动批准**。交互式 CLI、连接前台的 Worker 和可应答的 SDK 宿主会收到人工审批请求；没有审批宿主时不执行。这不是显式 deny 规则，后者直接拒绝。Desktop 对未获分类批准的调用会拒绝，见[两端差异](../desktop/configuration/permissions.md#自动权限与分类器)。
 
 ## 项目外路径与危险操作
 
@@ -64,8 +62,7 @@ dcl -m deepseek-flash --api-format anthropic --permission-mode auto -p "创建 h
 ## 限制
 
 - 分类器异常不计入拒绝次数；拒绝次数仅用于统计，不设置连续或累计次数上限。每次调用独立审批，被拒绝的调用会把原因返回给模型，后续调用仍可继续审批。
-- 分类器只看到你明确表达过的授权和当前的调用，不会看到工具返回的内容。
-- 分类器只处理未归类的未知工具、公网的 http 或非默认端口 `WebFetch`、沙箱的非 https 连接和 `SkillCreate` / `SkillUpdate`；普通 Shell、普通文件编辑和只读工具不会产生分类请求。
+- 分类器收到工作区、可验证的用户授权文字、先前的工具调用名和参数，以及本次拟执行的调用。不会把工具返回的正文当作授权发给分类器。选择其他提供商前，请考虑这些参数是否包含敏感信息。
 - DeepSeek 在 Anthropic 协议下会先返回思考内容再给出判断，dcl 会跳过思考，只解析唯一的文本答案。
 
 ## 相关文档
