@@ -2,8 +2,8 @@
 layout: home
 hero:
   name: DeepSeek Code
-  text: 桌面工作台与命令行编码助手的完整手册。
-  tagline: DeepSeek Code 包含 Desktop 桌面客户端（dcd）和 CLI 命令行（dcl），两者共享同一个 Rust 引擎、会话与权限体系。
+  text: 桌面工作台与命令行编码助手
+  tagline: 桌面应用（dcd）、命令行（dcl）和服务器（dc-server）使用同一个 Rust 引擎。要接着同一条会话工作，请使用同一数据目录或登录同一台服务器的同一账号。
   image:
     src: /logo.svg
     alt: DeepSeek Code 文档标识
@@ -32,6 +32,7 @@ features:
 ## 选择你的阅读路线
 
 - **我使用桌面客户端**：从 [Desktop 项目介绍](./desktop/guide/overview.md) 开始，再看[安装客户端](./desktop/guide/installation.md)和[首次使用](./desktop/guide/usage.md)。
+- **我用浏览器或多台设备访问**：查看[启动服务器](./desktop/guide/web-and-mobile.md#启动服务器)和[多人账号](./desktop/guide/accounts.md)。
 - **我在终端或自动化脚本里使用**：阅读 [dcl 概览](./cli/index.md)、[安装与构建](./cli/install.md)和[非交互模式](./cli/non-interactive.md)。
 - **我要给代理或队员分派任务**：启用内置的 [task-template](./cli/skills.md#task-template)，写清改动范围、验证方法和交付要求。
 - **我要接入 DeepSeek 模型**：查看 [接入 DeepSeek 模型](./cli/deepseek.md)；Desktop 的供应商配置见[运行模式与模型供应商](./desktop/configuration/models.md)。
