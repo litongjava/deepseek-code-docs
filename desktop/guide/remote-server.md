@@ -1,142 +1,95 @@
 # 自建远程中继服务（Cloudflare Workers）
 
-通过独立仓库 [`io-nexus/deepseek-remote-server`](https://github.com/io-nexus/deepseek-remote-server)，可以在 **Cloudflare Workers + Durable Objects** 上零 VPS 部署一套自己的 `ds-harness-remote` 协议中继服务器，实现跨局域网、端到端 **Noise IK** 加密远程连接 `dc-server` / `ds-go` / `ds-harness`。
+没有直接访问主机的网络路径时，可以用独立项目 [deepseek-remote-server](https://github.com/io-nexus/deepseek-remote-server) 部署中继。主机主动连接中继，兼容的远程客户端再通过中继找到主机。如果只想从浏览器或 DeepSeek Code 应用登录 `dc-server`，请用[服务器网页或 HTTPS 反向代理](./web-and-mobile.md)，不用部署中继。
 
-## 架构概览
+**先区分三种身份**：中继使用自己的一组邮箱和密码，不是 `dc-server` 的[成员账号](./accounts.md)，也不是服务器访问令牌。中继登录成功、主机在线、能读取项目是三个不同的检查点。`dc-server` 能发起主机注册，但不能据此判定 DS Go 的文件、对话和工具通道都能使用。
 
-- **无服务器、零运维**：使用 Cloudflare Workers + Durable Objects（SQLite 存储）+ WebSocket Hibernation API；活跃连接与会话均已持久化到 DO Storage，休眠唤醒不丢连接。
-- **端到端加密**：客户端与主机之间使用 `Noise_IK_25519_ChaChaPoly_SHA256` 握手与加密，中继服务器无法解密任何业务消息或代码内容。
-- **传输策略**：默认配置 `stun:stun.cloudflare.com:3478`（支持 WebRTC P2P 公网打洞），遇严格对称 NAT 时自动回落到 **Noise 加密 WebSocket Relay**；也支持按需接入 **Cloudflare Realtime TURN Server**（每月 1 TB 免费流量）。
+## 通过 Cloudflare 控制台部署
 
-## 适用场景与选型建议
+1. 在 Cloudflare 控制台进入 **Workers & Pages → Create → Import a repository**，选择 `io-nexus/deepseek-remote-server`。
+2. **Build command** 留空或填 `npm run typecheck`，**Deploy command** 填 `npx wrangler deploy`，**Root directory** 填 `/`。
+3. 在 Worker 的 **Settings → Variables and Secrets** 中把 `DS_SERVER_ACCOUNT` 设为 **Text**，填自己的登录邮箱。把 `DS_SERVER_PASSWORD` 设为 **Secret**，使用独立的强密码，建议至少 12 位。保存并部署。
+4. 可在 **Settings → Domains & Routes** 绑定自定义域名。下文用 `https://relay.example.com` 代表部署地址，请替换为实际地址。
 
-| 维度 | Cloudflare Workers + DO | 自建 VPS（常驻中继进程） |
-| :--- | :--- | :--- |
-| **运维成本** | 极低（免 VPS、免证书、Git 自动部署） | 需准备 VPS + Nginx/Caddy 反代 HTTPS |
-| **国内网络延迟** | 偏高（免费版通常绕新加坡/美西，走 WS Relay 来回约 150–300ms，晚高峰可能抖动） | 极低（国内/香港/日本节点直连 20–60ms） |
-| **计费与配额** | 按请求/消息帧计次（免费版 10 万次/天，高频流式输出较快消耗配额） | 按带宽计费，不限消息帧次数 |
-| **适用场景** | 个人轻度使用、海外网络、或配合 WebRTC P2P / TURN（DO 只做信令） | 国内主力日常使用、团队多人协作、长时间高频流式对话 |
+未设置 `DS_SERVER_ACCOUNT` 时，中继会使用示例账号 `owner@example.com`。务必在注册主机前设置好邮箱。**更改账号值后，中继重新加载状态时会重建该账号的设备和令牌列表**，已有设备可能需要重新注册。仓库设置了 `keep_vars = true`，后续部署会保留控制台中的变量。
 
-> 协议完全通用：`dc-server`、`ds-go` 与手机端只依赖标准 `https://<你的域名>` 接口，日后可在 Cloudflare Workers 与自建 VPS 之间无缝切换。
-
----
-
-## 一、通过 Cloudflare 控制台一键部署（推荐）
-
-1. 在 Cloudflare 控制台进入 **Workers & Pages → Create → Import a repository**，选择仓库 `io-nexus/deepseek-remote-server`。
-2. 构建与部署配置保持默认：
-   - **Build command**：留空（或填 `npm run typecheck`）
-   - **Deploy command**：`npx wrangler deploy`
-   - **Root directory**：`/`
-3. 进入 Worker 的 **Settings → Variables and Secrets**，配置以下变量：
-
-| 名称 | 类型 | 必填 | 说明 |
-| :--- | :--- | :---: | :--- |
-| `DS_SERVER_ACCOUNT` | Text | 是 | 登录账号邮箱（例如 `owner@example.com`） |
-| `DS_SERVER_PASSWORD` | Secret | 是 | 登录密码（建议 12 位以上） |
-| `DS_SERVER_STUN_URLS` | Text | 否 | 默认 `stun:stun.cloudflare.com:3478` |
-| `CF_TURN_KEY_ID` | Text | 否 | Cloudflare **Realtime → TURN Server** 的 TURN Token ID |
-| `CF_TURN_API_TOKEN` | Secret | 否 | Cloudflare **Realtime → TURN Server** 的 API Token |
-| `DS_SERVER_TURN_URLS` | Text | 否 | 自建 `coturn` 地址（可选） |
-| `DS_SERVER_TURN_SECRET` | Secret | 否 | 自建 `coturn` 共享密钥（可选） |
-
-> **注意**：`DS_SERVER_PASSWORD` 必须选 **Secret** 类型；仓库内 `wrangler.toml` 已启用 `keep_vars = true`，后续 Git 自动部署不会覆盖你在控制台配置的环境变量。如果登录接口返回 `503 {"error":"SERVER_NOT_CONFIGURED"}`，请检查上述两项是否已保存并重新部署。
-
-4. （可选）在 **Settings → Domains & Routes** 绑定自定义域名，例如 `deepseek-remote-server.deepseek-code.app`。
-5. 部署完成后验证健康检查接口：
-
-```bash
-curl https://deepseek-remote-server.deepseek-code.app/health
-```
-
-返回以下 JSON 即表示部署成功：
+在浏览器打开 `https://relay.example.com/health`（也可用 `/healthz` 或 `/ready`）。以下响应只表示 Worker 能响应，不验证密码和主机连接：
 
 ```json
 {"status":"ok","runtime":"cloudflare-workers"}
 ```
 
----
+## 通过本地 Wrangler 部署
 
-## 二、通过本地 `wrangler` CLI 部署
+也可以在本地部署，不必重复导入仓库。Windows PowerShell 中将 `npm`、`npx` 换成 `npm.cmd`、`npx.cmd`。
 
 ```bash
-git clone git@github.com:io-nexus/deepseek-remote-server.git
+git clone https://github.com/io-nexus/deepseek-remote-server.git
 cd deepseek-remote-server
 npm install
 npx wrangler login
-# 编辑 wrangler.toml 中的 DS_SERVER_ACCOUNT
-npx wrangler secret put DS_SERVER_PASSWORD
 npm run deploy
+npx wrangler secret put DS_SERVER_PASSWORD
 ```
 
----
+在交互提示中输入密码，不要把密码写进 `wrangler.toml`。按上面的步骤在控制台设置 `DS_SERVER_ACCOUNT` 并检查 `/health`。仓库的 `[vars]` 没有预填账号。
 
-## 三、将本机 / 服务器连接到 `deepseek-remote-server`
+## 注册主机
 
-### 1. 使用 `dc-server` 连接
+### dc-server
 
-`dc-server` 已集成 `deepseek-code-remote-host`，可通过命令行参数或 `DS_REMOTE_*` 环境变量注册到自建中继：
+在启动服务的环境中安全地提供 `DS_REMOTE_PASSWORD`，值与中继的 `DS_SERVER_PASSWORD` 一致。避免把密码放进命令历史或进程参数。默认只监听本机端口 `30085`，不必为了注册主机而开放入站端口。
 
 ```bash
-dc-server \
-  --host 127.0.0.1 \
-  --port 30085 \
-  --remote-server https://deepseek-remote-server.deepseek-code.app \
-  --remote-email "owner@example.com" \
-  --remote-password "<你的 DS_SERVER_PASSWORD>" \
-  --remote-name "my-dc-server"
+dc-server --remote-server https://relay.example.com --remote-email owner@example.com --remote-name my-dc-server
 ```
 
-### 2. 使用 `ds-go` 连接（适配手机端 DS Go Flutter App）
+四个参数也可分别用环境变量提供：
 
-如果你希望从手机端 **DS Go** 完整远程控制本机或 Linux 服务器（支持 `dsh_client` 线协议、流式工具执行、文件浏览与模型切换），使用 `ds-go` 启动：
+| 命令行参数 | 环境变量 | 未指定时 |
+|---|---|---|
+| `--remote-server` | `DS_REMOTE_SERVER` | 不连接中继 |
+| `--remote-email` | `DS_REMOTE_EMAIL` | 自建中继需要与账号匹配的邮箱 |
+| `--remote-password` | `DS_REMOTE_PASSWORD` | 缺少邮箱或密码且无可用缓存时，主机会尝试另一种授权流程，不是本页的密码登录 |
+| `--remote-name` | `DS_REMOTE_NAME` | 尝试取主机名，取不到时用 `dc-server` |
+
+`Remote Host: connecting to ...` 只表示开始连接。要查看主机指纹、`online on ...` 和断线原因，可在启动前设置 `RUST_LOG=info`（Linux/macOS：`export RUST_LOG=info`；PowerShell：`$env:RUST_LOG='info'`）。不要公开启动日志，其中可能包含访问令牌。
+
+### ds-go 与手机端 DS Go
+
+这是另一个主机程序和客户端，不是 DeepSeek Code 的 Android 应用。先核对所用 `ds-go` 的帮助。支持远程参数的版本可用 `--host` 指定本机回环地址，`--port 3096` 指定端口，`--no-open` 禁止自动打开浏览器，`--cwd` 指定工作目录，并用 `--remote-server`、`--remote-email`、`--remote-password`、`--remote-name` 配置中继。请优先使用该版本支持的安全凭据输入方式。
+
+1. 在 **DS Go → 侧边栏 → 切换主机 → 管理远程主机 → 自建服务器 · 邮箱登录** 中填中继地址、`DS_SERVER_ACCOUNT` 和 `DS_SERVER_PASSWORD` 对应的值。
+2. 在 **DS Remote** 列表选择主机，通过可信渠道与主机端显示的 12 位 X25519 指纹核对。只有一致时才点**信任并连接**。
+3. 先打开已知项目，查看文件列表，再分别检查模型切换和流式工具结果。需要 `dsh_client` 协议的操作要有相容的主机支持。
+
+## 传输和可选设置
+
+Worker 使用 Durable Objects（SQLite）和 WebSocket 休眠机制，连接表和会话写入持久存储。主机与客户端通过 `Noise_IK_25519_ChaChaPoly_SHA256` 保护业务内容。中继仍处理登录、设备信息和转发。与常驻 VPS 相比，Workers 不必自行维护中继进程，但仍要考虑路由延迟、连接稳定性和高频流式消息的计费。按实际网络和服务商当前配额选择。
+
+下列设置供支持 WebRTC 的客户端使用。`dc-server` 的主机连接使用 WebSocket，填写 STUN 或 TURN 不会让它自动改走点对点连接。
+
+- `DS_SERVER_STUN_URLS`（Text）：逗号分隔，仓库预设 `stun:stun.cloudflare.com:3478`。
+- Cloudflare Realtime TURN：填写 `CF_TURN_KEY_ID`（Text）和 `CF_TURN_API_TOKEN`（Secret）。
+- 自建 TURN：填写 `DS_SERVER_TURN_URLS`（Text，逗号分隔）。可用 `DS_SERVER_TURN_SECRET`（Secret）生成临时凭据，或在没有共享密钥时同时提供 `DS_SERVER_TURN_USERNAME` 和 `DS_SERVER_TURN_PASSWORD`（密码用 Secret）。
+- `DS_SERVER_TURN_TTL_SECONDS`（Text，秒）：托管 TURN 默认 3600，范围 60–86400；自建共享密钥默认 300，范围 60–3600。
+
+## 常见问题
+
+**登录返回 `503 SERVER_NOT_CONFIGURED`**：检查 `DS_SERVER_PASSWORD` 是否已设为非空 Secret 并部署。可在自己的中继上发送一次空表单检查（PowerShell 用 `curl.exe`）：
 
 ```bash
-ds-go \
-  --host 127.0.0.1 \
-  --port 3096 \
-  --no-open \
-  --cwd ~/code \
-  --remote-server https://deepseek-remote-server.deepseek-code.app \
-  --remote-email "owner@example.com" \
-  --remote-password "<你的 DS_SERVER_PASSWORD>" \
-  --remote-name "mac-deepseek-code"
+curl -i -X POST https://relay.example.com/api/v1/auth/login -H 'content-type: application/json' -d '{}'
 ```
 
-启动后终端会打印本机 X25519 指纹（如 `D4D8 181A 54C8`）与 `online on https://deepseek-remote-server.deepseek-code.app`。
+返回 `401 AUTH_INVALID` 表示已进入凭据检查，不表示实际账号或密码正确。
 
----
+**控制台提示 `Another variable with this name already exists in this worker`**：检查 `[vars]` 是否声明了同名变量。选择一处维护，不要同时声明同名 Text 和 Secret。
 
-## 四、在手机端 DS Go 登录并连接
+**登录成功，主机列表为空**：先检查账号和主机的在线日志，再核对 `GET /api/v1/devices` 返回的设备是否带 `membershipId`。旧中继缺少这个字段时，客户端可能过滤掉设备。
 
-1. 打开 **DS Go → 侧边栏 → 切换主机 → 管理远程主机 → 自建服务器 · 邮箱登录**。
-2. 填写：
-   - **服务器地址**：`https://deepseek-remote-server.deepseek-code.app`
-   - **邮箱**：`DS_SERVER_ACCOUNT`
-   - **密码**：`DS_SERVER_PASSWORD`
-3. 登录后在 **DS Remote** 列表点击对应主机，核对首次连接的 12 位指纹并点击 **信任并连接**，即可通过端到端 Noise IK 加密通道跨网远程操控。
+**主机在线但无法打开项目**：注册成功不代表本机接口兼容。若日志报告本机 `/api/remote.mux` 连接失败，或本机请求被拒绝，先核对主机是否支持客户端协议。要访问 `dc-server` 的项目，可改用[直接连接服务器](./accounts.md#从桌面版和手机登录)。不要关闭鉴权或公开本机端口来排查。
 
----
+**空闲后出现 `CONNECTION_NOT_FOUND`**：检查中继是否将连接表和会话持久化。只保存在内存中的旧版本会在休眠唤醒后丢失状态。
 
-## 五、常见部署坑与排查
-
-1. **登录接口返回 `HTTP 503 {"error":"SERVER_NOT_CONFIGURED"}`**
-   - **原因**：未配置 `DS_SERVER_PASSWORD`，或将其配为 Plaintext 变量后在 Git 自动部署（`npx wrangler deploy`）时被覆盖清空。
-   - **解决**：确保仓库内 `wrangler.toml` 已开启 `keep_vars = true`，并在 Cloudflare Worker 的 **Settings → Variables and Secrets** 中将 `DS_SERVER_ACCOUNT` 设为 **Text**、`DS_SERVER_PASSWORD` 设为 **Secret** 后保存部署。
-   - **验证**：执行 `curl -i -X POST https://<你的域名>/api/v1/auth/login -H 'content-type: application/json' -d '{}'`，返回 `401 {"error":"AUTH_INVALID"}` 即表示服务端变量已生效（不再是 `503`）。
-
-2. **Cloudflare 控制台添加变量报错 `Another variable with this name already exists in this worker`**
-   - **原因**：`wrangler.toml` 的 `[vars]` 段落里已经声明了同名占位符，Cloudflare 不允许在控制台重复添加同名变量/Secret。
-   - **解决**：从 `wrangler.toml` 的 `[vars]` 中删除该占位符并重新推送后，再在控制台添加。
-
-3. **手机端登录成功，但远程主机列表为空**
-   - **原因**：`GET /api/v1/devices` 返回的设备描述缺少 `membershipId` 字段，手机端 `dsh_remote` 客户端会将其过滤掉。
-   - **解决**：确认 `deepseek-remote-server` 已更新到包含 `membershipId` 的最新版本（`src/hub.ts`），并在主机端确认日志出现 `online on https://...`。
-
-4. **连上后空闲约 10 秒就报 `CONNECTION_NOT_FOUND` 或频繁断开**
-   - **原因**：Cloudflare Durable Objects 的 WebSocket Hibernation 在空闲约 10 秒后会休眠并清空 JS 内存中的 `Map`。如果活跃连接表 `links` 或会话 `sessions` 只存在内存里，休眠唤醒后转发下一帧就会报 `CONNECTION_NOT_FOUND`。
-   - **解决**：更新 `deepseek-remote-server` 到最新版本（已将 `links` 与 `sessions` 持久化到 `ctx.storage`）。
-
-5. **服务端重新部署后，主机端没有断连提示或一直 2 秒死循环重连**
-   - **原因**：早期版本未启用定期 `ping` 心跳，且未处理服务端 `error` / `Close(4001)` 帧，导致旧 `access_token` 失效后未自动重新登录。
-   - **解决**：更新 `dc-server` / `ds-go`（包含新版 `deepseek-code-remote-host`），支持 25 秒心跳检测、详细断连原因日志与 `4001` 自动清凭证重登。
+**重新部署后频繁断线**：检查主机日志。`dc-server` 的心跳默认 25 秒，可按服务端通知调整到 10–60 秒。认证或连接失败时重试间隔从 2 秒逐步增加到最多 30 秒，收到关闭码 `4001` 时会清除失效的缓存凭据并重新登录。
