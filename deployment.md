@@ -4,6 +4,8 @@
 
 ## 本地开发与预览
 
+在文档仓库根目录使用 Node.js 20 或更高版本（CI 使用 22）和 npm：
+
 ```sh
 npm ci
 npm run dev
@@ -45,7 +47,7 @@ npm run build
 npm run preview
 ```
 
-此时本地预览地址为 `http://localhost:4174/deepseek-code/`。服务器也应把产物放到对应 URL 前缀下。路径必须以 `/` 开头和结尾。
+此时本地预览地址为 `http://localhost:4174/deepseek-code/`。服务器也应把产物放到对应 URL 前缀下。路径必须以 `/` 开头和结尾。`assets/_redirects` 是原样复制的根路径规则，`DOCS_BASE` 不会改写它；子路径部署时按托管服务要求给旧地址和目标地址都加上前缀。
 
 恢复根路径时，在 Linux 或 macOS 上执行 `unset DOCS_BASE`，在 PowerShell 中执行 `$env:DOCS_BASE = '/'`，再运行 `npm run build`。
 
@@ -68,7 +70,7 @@ VitePress 会处理 Markdown 中的图片引用，将资源包含在构建产物
 - 检查截图清晰、无真实凭据，图片和代码块在窄窗口可读。
 - 若部署到子路径，按实际 `DOCS_BASE` 再构建和验收。
 
-部署文档只会发布说明和静态图片，不会让访问者直接操作你的 Rust 后端。若要交付客户端，请另行提供应用安装包；若要交付完整 Web 应用，需要完成浏览器能力适配和服务部署。
+部署文档只会发布说明和静态资源，不会让访问者直接操作你的 Rust 后端。交付客户端请提供[应用安装包](./desktop/guide/installation.md)；运行网页版请[部署 dc-server](./desktop/guide/web-and-mobile.md)。
 
 ## 部署到 Cloudflare Pages
 
@@ -80,4 +82,4 @@ VitePress 会处理 Markdown 中的图片引用，将资源包含在构建产物
 - 输出目录：`.vitepress/dist`
 - 生产分支：`main`
 
-推送其他分支会生成预览部署，可以在合并前检查效果。构建记录和失败日志在 Cloudflare 控制台的项目“Deployments”页查看。
+推送其他分支会生成预览部署，可以在合并前检查效果。构建记录和失败日志在 Cloudflare 控制台的项目“Deployments”页查看。GitHub Actions 的 `Docs` 工作流在推送和拉取请求时安装依赖、检查并构建，不负责发布。预览服务器可以核对目标页，旧地址的跳转还要在实际托管环境验证。
