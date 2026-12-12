@@ -39,7 +39,8 @@
 - **缓存与超时**：HTTPS 网页缓存 15 分钟，明文 HTTP 不进入共享缓存。网页上限 2 MiB，请求超时 **30 秒**（建连超时 **10 秒**），Jina Reader 超时 **30 秒**。
 - **PDF**：上限 20 MiB，优先提取文字，扫描页使用本地 OCR。超过 10 页时默认读取前 10 页，可传 `pages: "11-20"` 继续读。单次最多处理 50,000 个字符。
 - **协议与重定向**：没有匹配的明文授权时，公网 `http://` 先试 `https://`，不会静默回退到 HTTP。HTTPS 抓取可跟随同主机及跨主机公网重定向（最多 10 跳），但严格拦截公网跳转到本机/内网地址（防 SSRF）。仅支持 HTTP/HTTPS，`file://`、`ftp://` 等协议继续拒绝。
-- **备用读取方式**：公网 HTTPS 直连失败或只读到空壳页面时，可能把网址交给外部 Reader（默认 Jina Reader），再尝试本机无头 Chrome。明文 HTTP、本机和内网地址不交给外部 Reader。可[设置 Reader 列表和浏览器回退](./settings.md#webfetch-外部-reader-与本机无头-chrome-playwright-回退)。
+- **备用读取方式**：公网 HTTPS 遇到网络错误、HTTP 401/403/406/429/5xx，或只读到空壳页面（HTML 至少 1 KiB 但正文不足 200 字符，或含未渲染的模板）时，可能把网址交给外部 Reader（默认 Jina Reader），再尝试本机无头 Chrome。404 不会触发回退。
+  明文 HTTP、本机和内网地址、带敏感查询参数的网址、`r.jina.ai` 自身、`raw` 读取和带自定义请求头的请求都不交给外部 Reader。可[设置 Reader 列表和浏览器回退](./settings.md#webfetch-外部-reader-与本机无头-chrome-playwright-回退)。
 - **HTTP 代理配置**：可在 `config/config.json` 中单独配置 `web_fetch.proxy`（仅支持 `http://` 与 `https://`，每次调用实时生效无需重启），未配置时沿用环境变量 `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY`；访问本机/回环/内网地址时始终绕过代理：
   ```bash
   dcl config set fetch.proxy http://localhost:10808
