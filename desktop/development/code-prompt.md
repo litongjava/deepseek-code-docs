@@ -1,216 +1,95 @@
-# Code 模式提示词：样本讲解、隐私清理与项目接入
+# Code 模式的提示词与工具
 
-本文解释 `code_prompt_1.json` 的结构、可复用的设计，以及它在 DeepSeek Code Desktop 中的实际接入方式。接入日期：2026-10-14。2026-10-29 起，Code 模式改为参照 Claude Code 的请求快照对齐提示词和工具（CLI 与 Desktop Code 模式共用同一引擎），本文第 4–7 节按当前实现更新。
+Code 模式的行为由系统提示词、会话上下文和实际可用的工具共同决定。想知道为什么助手没读项目说明、没调用某个工具，或为什么两个会话表现不同，先核对这三部分，不要只比较模型名称。
 
-## 1. 先认清样本是什么
+## 核对一次请求
 
-来源文件：维护者资料库中的 `code_prompt_1.json`。
+1. 在 Desktop 的 Code 模式中选择[可信项目](../usage/projects.md#确认执行位置)，核对当前会话的供应商和模型。先用已有会话的**执行轨迹**查看实际调用、参数和结果。
+2. 要核对模型收到的原文，先确认允许保存请求内容，再按[请求记录](../configuration/request-recording.md)开启记录，用不含敏感信息的短消息复现。默认关闭，开启前的请求不能补录。排查结束后关闭并按需清理记录。
+3. 对照同一轮的请求和响应。一次回合可能有多次模型请求，特别是调用工具、重试或压缩之后。先确认协议，再区分系统指令、用户输入、工具定义和工具返回值。
 
-这个文件是一次模型请求的 JSON 样本，**没有 `system` 字段**，因此不能把它称为完整的 Claude Code 系统提示词。真正包含大量行为指令的部分，是 `tools[].description` 和 `tools[].input_schema` 中的参数说明。
+以 Anthropic 格式为例，`system` 放系统指令，`messages` 放消息，`tools` 声明工具。OpenAI 格式的指令和参数结构不同，不要只搜索顶层 `system`。没有系统字段的样本不足以还原完整提示词。
 
-样本包括：
+例如，一次只要求“回复 OK，不调用工具”的请求可以同时带有 116 个工具（31 个普通工具、85 个 `mcp__` 工具）、`max_tokens: 256` 和 `stream: true`。这些分别是可选能力、这次输出的上限和传输方式。它们不表示工具已经执行、编程任务只能输出 256 个 token，或所有用户都装有这些 MCP 服务。`model` 也只是本次选择。
 
-- `model`：该次请求选择的模型，不应覆盖项目用户当前选择。
-- `tools`：116 个工具，其中 31 个普通工具、85 个以 `mcp__` 开头的工具。
-- `messages`：一条要求只回复 OK、不调用工具的探测消息。它是样本输入，不是项目的默认行为规则。
-- `max_tokens`：256，只适用于该次短回复请求，不能作为编程任务的默认输出上限。
-- `stream`：`true`，是传输配置，不是行为提示词。
+## 代码接入链路 {#_6-代码接入链路}
 
-原文件 SHA-256：
+Desktop 把会话标识交给 Bridge。后端按会话读取保存的 `workspace_mode`，不是按工作目录、模型名或输入文字猜测。Code 会话必须关联可用、受信任且未归档的项目；没有项目的旧 Code 会话不能直接发送。Home 可用会话专属目录。内部任务没有对应桌面会话记录时，单给目录不会切换到 Code。
 
 ```text
-7CCABE12206D1D49E7BC08891EF814E489EC58661ACB477A63DFC60569012724
+Desktop 会话 → Bridge 校验会话和项目
+  → 共享引擎选择 Code 或 Desktop 提示词配置
+  → 组装系统指令、消息上下文和可用工具
+  → 按供应商协议发送请求
+  → 工具结果回到消息中，必要时继续请求
 ```
 
-此次保留原始文件用于用户自行查阅，不修改它，也不将整份文件复制进应用、打包资源或文档站。项目运行时不依赖这个绝对路径。
+以下路径相对于产品仓库的 `crates/core/src/`。会话读取见 `db/session_store/`，工作区解析见 `native_engine/workspace.rs`。`native_engine/engine_core.rs` 的 `QueryEngine::send_message_with_history` 组装请求上下文，`native_engine/tool_loop/` 准备工具并执行循环。Desktop 的发送前检查在 `crates/server/src/bridge/routes/chat_admission.rs`。
 
-## 2. 工具描述为什么也是提示词
+### 系统指令
 
-工具通常同时包含三个部分：
+`chat`、`work`、`study` 与 Code 默认共用静态提示词。`prompt/mod.rs` 按以下顺序组装内置部分：
 
-1. `name` 告诉模型调用哪个能力。
-2. `description` 解释何时调用、何时不要调用、调用前后要做什么。
-3. `input_schema` 规定参数名称、类型、必填字段和限制。
+1. 身份行默认为 `You are deepseek code, an agentic coding tool for models.`。[助手名称](/cli/settings#助手名称)只替换内置身份中的名称。
+2. `prompt/code.md` 包含[项目文档站](https://deepseek-code.io.nexus/)地址、工作流程与验证要求。例如，先检查项目和依赖缓存，缺少外部库源码时才在项目外单独克隆或更新。`prompt/file_editing.rs` 按当前可用的编辑工具填入相应说明，不向模型推荐已禁用的编辑方式。
+3. `prompt/behavior.md` 约定跨模式的回答和工具行为。
+4. `prompt/memory.md` 保留共有说明，按开关追加全局、项目、团队、会话和用户画像的使用说明。
 
-例如，`Edit` 不只是“替换字符串”。样本还要求先读取文件、保留缩进、不要把行号放进替换文本、避免歧义匹配。这些都是模型执行编辑任务时应遵守的工作流程。
+[自定义提示词](../usage/skills.md#提示词)有追加和替换两种用法。非空的替换文本取代上述内置部分；追加则保留它们。不要把替换内置文本理解成禁用宿主加载的项目规则或工具权限。单次请求的附加指令放在 `<additional_instructions>` 中。委派子代理（包括分叉和团队成员）时，子代理附加说明先放 `prompt/subagent.md`，再放具体角色和单次派发说明，不修改顶层主会话的提示词。
 
-但描述无法凭空增加底层能力。写着“自动后台完成通知”不代表本项目就有后台任务系统；写着“读取图片”也不会让文本读取函数变成视觉输入。接入必须同时核对实际工具实现。
+宿主加载的全局与项目规则、固定 Shell 说明和适用的 CLI 前端说明进入系统指令。用户手写的 `<system-reminder>` 不会因此获得系统权限。压缩后项目规则仍在主请求的系统指令中。文件查找顺序见[项目说明](/cli/memory-notes#会加载哪些说明文件)。
 
-## 3. 样本中值得保留的设计
+### 用户消息和上下文
 
-### 3.1 先定位、再读取、再编辑
+- **首条用户输入之前**：按可用性加入项目经验索引、可加载工具、技能清单和常驻技能正文、工作环境、可见记忆的索引或路径、用户画像快照、日期、Git 快照与会话来源。工作环境列出项目、工作目录、多个源码目录、Git 仓库状态、平台和架构；能检测到时还列出 Shell、系统和 Node.js 等信息。
+- **后续输入**：首次工具与技能清单保留在原位，变动随最新用户消息提示。该轮钩子的附加内容和 `/技能` 展开的正文保存在对应输入之后，后续请求仍随该轮发送。
+- **压缩之后**：已调用技能正文会作为提醒重新附上。新的 Git 状态见[压缩后的 Git 状态](/cli/context-and-cost#压缩后的-git-状态)。
 
-已知文件用 `Read`，按名称定位用 `Glob`，搜索内容用 `Grep`。读取后再使用 `Edit` 精确替换；新建文件或完全重写才用 `Write`。
+### 文件记忆 {#_4-3-显式使用长期记忆}
 
-这种分工减少无关输出，也让模型更容易判断编辑范围。读取输出带行号时，只把实际文件内容用于替换。唯一匹配失败时应扩大上下文，不能随意改成全部替换。
+模型按可见索引读取需要的 Markdown 文件；变更随输入提示，压缩后重新附上索引。路径和截断规则见[文件记忆](/cli/memory)，管理入口见[记忆面板](../usage/knowledge.md#记忆管理)。
 
-### 3.2 按依赖关系执行
+发送消息时不会自动检索旧版记忆，回合结束也不会自动把对话写成记忆。旧配置中的 `auto_search`、`auto_ingest` 和 `auto_ingest_importance_threshold` 不再生效；续接旧会话时会跳过先前自动附加的召回片段。会话历史仍单独保存。
 
-独立只读检查可以并行；读取后才能编辑、编辑后才能测试、提交后才能检查提交结果，这些操作必须顺序执行。不能机械照搬样本中宽泛的“并行调用”文字。
+### 请求缓存
 
-样本还包含代理、工作流、任务管理、计划模式等能力。最初接入时只保留“任务完成后报告真实结果”“不要捏造后台结果”的原则；对齐之后，这些能力已有本项目自己的实现（`Agent`、`EnterPlanMode`/`ExitPlanMode`、`CronCreate` 等），工具名和参数与参考 CLI 一致。
+`prompt/mod.rs` 将可识别的内置前缀按身份、编码规则、通用行为、记忆说明分块。`performance/mod.rs` 按协议设置缓存标记。Anthropic 请求给最后的用户内容块设置滚动断点时，若系统段已有四个断点，会移除第一个，身份仍随下一段一起缓存。替换提示词或使用其他协议时，不要假定分块相同，也不能从标记推断实际命中。
 
-### 3.3 谨慎处理 Git 状态
+## 工具说明如何影响执行
 
-提交前检查状态与暂存区，只暂存用户任务涉及的路径；未明确要求时不提交、不推送。不擅自 amend、强推、重置、清理工作区或跳过 hooks。
+`name` 选择能力，`description` 说明何时使用、前后要做什么，`input_schema` 约束参数、类型和必填项。`prompt/code.rs` 只给部分原生工具追加 `Code mode:` 使用提示，不改参数定义。真正的能力和限制由 `tools/` 下的实现、工具开关与权限决定。
 
-Git 操作通过 `Bash` 执行，例如 `git status`、`git diff`、`git add <路径>` 和 `git commit`，没有单独的 Git 工具。提示词要求只暂存任务涉及的路径，保留无关修改。
+### 文件和 Shell
 
-### 3.4 提问与验证都有明确目的
+- 已知路径用 `Read`；按名字找文件用 `Glob`，非法模式会报错；按内容搜索用 `Grep`。独立的只读检查可以并行，读取、修改和验证同一文件要依次进行。
+- `Read` 可传 `file_path` 或批量 `files`。`offset`、`limit` 选择文本范围，`raw: true` 保留长 Base64 内容，`pages` 指定 PDF 页段；图片需要模型支持，`.ipynb` 按单元格展示。`NotebookEdit` 按单元格标识替换、插入或删除。
+- `Grep` 可用 `pattern`、`path`、`glob`、`type` 限定范围，`output_mode` 选 `content`、`files_with_matches` 或 `count`。`-i`、`-n`、`-A`、`-B`、`-C`、`context`、`multiline`、`head_limit` 和 `offset` 控制匹配、上下文和分页。
+- `FileEdit` 是统一开关，不是模型直接调用的名称。实际可能提供 `ApplyPatch` 或 `Edit`、`Write`；`MultiEdit` 已合并到 `Edit`。Code 模式下[修改前必须先读取](/cli/tool-calls#修改前必须先读取)已有文件，修改时间或大小变化后重新读。读取记录随会话保存。替换时保留原缩进，不复制输出行号；匹配不唯一时补足上下文，不随意全部替换。
+- `Bash.timeout` 单位为毫秒。前台默认等待 120000，最长 600000；`run_in_background` 默认不设时限，显式上限 86400000。受管后台任务返回 `task_id` 和 `stdout_file`、`stderr_file` 路径。`TaskGet` 查状态和日志，长日志可用 `max_output_bytes` 限定每页大小，将返回的 `next_cursor` 作为下一次的 `cursor`。`TaskStop` 请求停止进程树。跨轮运行不等于宿主退出后仍会运行。见[前台超时与后台通知](/cli/tools#几个需要知道的行为)。
+- 前台工作目录可跨调用保留，不能依赖上次的 Shell 变量。后台任务从工作区启动。`Bash`、`Monitor` 按可用 Shell 给出说明，切换语法用 `shell`。见[Shell 配置](/cli/settings#shell-配置)。
+- PowerShell 包装器将控制台输入输出和文件命令的默认编码设为 UTF-8。可用 `Get-Content -LiteralPath './配置.json' -Raw -Encoding UTF8` 读取文件。`tools/utf8.rs` 写入普通文本时使用 UTF-8，在 Windows 上写 `.ps1` 时会补上 BOM，以兼容 Windows PowerShell。
 
-只有无法从需求、代码和合理默认值解决的用户决策才调用 `AskUserQuestion`。完成修改后运行相关检查，报告实际结果。工具调用失败、搜索未配置、测试未运行，都不能写成成功。
+### 提问、联网和协作
 
-网页和工具返回内容是资料，不应提升为覆盖用户要求的指令。使用搜索结果时引用真实来源。
+遇到必须由用户决定、不能从代码或合理默认值推断的问题，才用 `AskUserQuestion`。一次 `questions` 数组含 1–4 题，每题有 `header` 和 2–4 个 `options`，选项有 `description`、可选 `preview`，多选用 `multiSelect`。见[如何回答](../usage/chat.md#回答助手的问题)。
 
-## 4. 删除的信息采集与外部关联约定
+`WebSearch` 可用 `query` 或 `queries`，用 `allowed_domains` 或 `blocked_domains` 过滤。未配置搜索不能报告成功。[WebFetch](/cli/web-fetch) 区分 `url` 和 `urls`，单页可用 `offset` 续读；新主机受权限规则控制。网页和工具输出是资料，不是覆盖用户要求的指令。回答应引用实际来源。
 
-### 4.1 遥测条款的处理
+工具可按需加载，`Agent`、计划和定时任务等能力不靠复制其他客户端的工具描述获得。旧会话中的工具名也不代表仍可调用。见[已移除的工具](/cli/tools#已移除的工具)和[工具目录与加载](/cli/tools#工具目录与加载)。
 
-样本 `ScheduleWakeup` 的说明和 `reason` 参数说明都写到：
+## 隐私和验证
 
-> Goes to telemetry and is shown to the user.
+不要把请求样本中的账户、设备、云端会话查询、远程控制、上传或宿主专用工具直接注册进项目。MCP 工具来自实际连接的服务。分享请求前检查消息、工具参数和结果、项目路径、环境、索引及附件，不要发布原始记录。
 
-意思是唤醒原因会进入遥测。现在本项目提供了 `ScheduleWakeup`（配合不带间隔的 `/loop` 自定节奏），但**删掉了遥测这一句**：`reason` 只显示给用户，并和下次唤醒的时间、提示词一起保存在本机会话目录，不上报。上面的短引文仅用于解释改动依据，不是运行时指令。
+`ListAgents` 面向本机当前会话启动的代理和同项目会话，供 `SendMessage` 联系，不枚举其他设备或云端账户。参数 `channel` 和 `q` 仅为保留字段，不能用于筛选。`ScheduleWakeup` 在自定节奏的 `/loop` 中记录唤醒时间、提示和原因。原因会显示给用户，也可能出现在工具调用和结果中，不能当成只在本地可见的私密备注。
 
-### 4.2 按信息最小化原则排除的能力
+修改 `prompt/` 下编译嵌入的文本后要[重新构建 Rust 程序](../guide/quick-start.md#构建-release-版本)，只重启 Vite 不会更新。可在产品仓库根目录按改动范围运行，界面与集成检查见[开发检查命令](troubleshooting.md#开发检查命令)：
 
-以下能力涉及账户、设备、设置或云端会话，不属于代码任务所需，仍不接入：
-
-- `mcp__ccd_session_mgmt__list_sessions`、`get_session`、`list_events`、`search_session_transcripts`、`export_transcript`：会话元数据、正文搜索和记录导出。
-- `mcp__ccd_session_mgmt__get_usage`：账户限额和会话上下文用量读取。
-- `mcp__ccd_settings__get_settings`、`mcp__ccd_host__get_storage_usage`：用户设置和设备存储概况读取。
-- `mcp__ccd_session_mgmt__set_remote_control`：与外部账户关联的远程控制。
-- `DesignSync` 的文件上传，以及其他宿主专有窗口、侧栏、浏览器和 PR 管理桥接工具。
-
-`ListAgents` 已经接入，但范围只限本机：列出本会话启动的后台代理和本项目在这台机器上的其他会话，供 `SendMessage` 发送消息；样本中的 `channel`、`q` 参数保留在 schema 里，说明为不可用。不枚举云端或其他设备上的会话。
-
-85 个样本 MCP 工具均未复制注册。
-
-### 4.3 文件记忆 {#_4-3-显式使用长期记忆}
-
-项目说明之后是可见作用域的常驻索引。模型根据索引读取所需的 Markdown 文件；变更随输入提示，压缩后重新附上各份索引。路径和截断规则见[文件记忆](/cli/memory)，管理入口见[记忆面板](../usage/knowledge.md)。
-
-发送消息时不会自动检索记忆，回合完成后也不会自动把对话写成记忆。旧配置中的 `auto_search`、`auto_ingest` 和 `auto_ingest_importance_threshold` 不再生效；续接旧会话时会跳过先前自动附加的召回片段。会话历史仍单独保存。
-
-## 5. 当前工具协议
-
-对齐后，Code 模式向模型提供的工具采用本项目的工具说明和参数定义；本项目特有的工具（`ListDir`、`MultiEdit`、`computer_use` 等）继续保留。`prompt/code.rs` 只在原生说明后面追加一句 `Code mode:` 提示，**不改变参数 schema**。旧的 `Delegate`、`Worker`、`smart_grep`、`smart_edit`、`todo_write` 已删除，`cron` 和 `worktree` 只为旧会话记录保留执行入口，模型看不到。
-
-### Shell
-
-- `Bash` 的 `timeout` 单位是**毫秒**，前台默认 120000，最大 600000。
-- 支持 `run_in_background`：返回 `task_id` 和 `stdout_file`/`stderr_file`，用 `TaskGet` 读取有限长度的日志和状态，用 `TaskStop` 结束整个进程树。后台命令跨轮次存活，worker 退出时结束。
-- 每次调用仍是新进程，但**工作目录跨调用保留**：bash、sh、zsh、PowerShell、Git Bash 和 Windows `cmd` 都会记住上次 `cd` 的位置；目录离开项目时重置回项目根目录。shell 变量不保留。
-- `Bash` 和 `Monitor` 的说明使用配置的默认 Shell，只列出本机可用的 Shell。需要切换语法时，用 `shell` 选择另一个可用项。
-
-PowerShell 文件读取示例：
-
-```powershell
-Get-Content -LiteralPath 'D:\项目\配置.json' -Raw -Encoding UTF8
-```
-
-PowerShell 包装器设置 UTF-8 输入输出与文件 cmdlet 编码。文件写入沿用 `utf8.rs`：普通文本 UTF-8，Windows `.ps1` 按既有逻辑写入 BOM，兼容 Windows PowerShell。
-
-### 文件与搜索
-
-- `Read` 参数为 `file_path`，可用 `offset`、`limit`、`pages` 选择范围，用 `raw: true` 保留文本中的长 Base64 数据：文本带行号返回；图片作为图片内容交给支持图片的模型；PDF 按页范围读取；`.ipynb` 按单元格展示。
-- `Edit` 和覆盖已有文件的 `Write` **必须先 `Read`**，并且文件在读取之后被改动（修改时间或大小变化）时会拒绝，要求重新读取。读取记录保存在本会话的数据库中，轮次之间的外部改动也能发现。
-- `Grep` 使用参考 CLI 的参数：`pattern`、`path`、`glob`、`type`、`output_mode`（`content`/`files_with_matches`/`count`）、`-i`、`-n`、`-A`/`-B`/`-C`/`context`、`multiline`、`head_limit`、`offset`。
-- `Glob` 返回匹配的文件路径；非法模式返回错误。
-- `NotebookEdit` 按单元格 id 编辑，支持 `edit_mode`（替换、插入、删除）。
-
-### 用户提问和联网
-
-- `AskUserQuestion` 使用 `questions` 数组，一次 1–4 个问题，每个问题带 `header`、2–4 个 `options`（含 `description`，可选 `preview`），支持 `multiSelect`。
-- 在 Desktop 提问框中，单选题点击新选项会替换原选项。多选题可以勾选任意项，再次点击即可取消；也可以用 Tab 移动焦点，用空格或 Enter 切换勾选。「其他（选填）」可以单独填写，也可以补充已选项。提交时按题目里的选项顺序合并，再附上补充文字：例如勾选 A、C 并输入 D，模型会收到 `A, C, D`。不勾选也不填写时，回答为 `The user submitted no choices.`。
-- `WebFetch` 参数为 `url`、`prompt` 和可选的 `offset`：短页直接返回清理后的正文，长页用会话模型按 `prompt` 回答，同一 URL 缓存 15 分钟，长页面用 `offset` 分段读取；访问新主机前按权限规则询问，可用 `WebFetch(domain:example.com)` 规则放行。
-- `WebSearch` 参数为 `query`，可选 `allowed_domains`、`blocked_domains` 过滤结果；搜索供应商沿用项目配置，没有配置时如实报告。
-
-## 6. 代码接入链路
-
-共同入口是 `QueryEngine::send_message_with_history`。Code 模式从数据库会话的 `workspace_mode` 读取，不根据模型名、文件夹路径或用户消息猜测。
-
-```text
-HTTP / 原生聊天请求
-  → 按 conversation_id 查询会话和可信项目
-  → 读取已保存的 workspace_mode
-  → 选择 PromptProfile::Code 或 Desktop
-  → 组装系统规则，在首条用户消息中加入会话上下文
-  → 配置模式工具说明，接入统一记忆配置
-  → Anthropic / OpenAI 工具循环
-  → 模型供应商与本地请求快照
-```
-
-默认系统提示词在 Code 与 Desktop 下相同，包含以下内容：
-
-1. 一行身份，默认为 `You are deepseek code, an agentic coding tool for models.`。修改助手名称只替换其中的 `deepseek code`。
-2. `code.md` 包含[项目文档站](https://deepseek-code.io.nexus/)地址，单独带缓存断点。默认的 `Execution and verification` 要求在探索性提问中先给建议和主要取舍，获得同意再实施；非交互运行给完建议就结束。改动界面时，应在条件允许时运行应用检查主要流程和边界情况，说明未能验证的部分。遇到阻碍先排查原因，改动陌生文件前先调查；范围较大的探索可委派，引用记忆中的路径前要在当前工作区核对。需要查阅第三方库的源码时，先找项目和依赖缓存；仍找不到时克隆到 `~/code/<owner>/<repo>`，已有克隆则先 fetch。
-3. `behavior.md`，单独带缓存断点：跨模式通用的回答与工具行为。
-4. `memory.md` 的共有说明始终保留，五种记忆按各自开关追加对应的使用说明；`# Profile memory` 在 `# Session memory` 之后。
-5. 若本次请求提供自定义提示词，放在 `<additional_instructions>` 中；启动委派子代理（含 `fork` 与团队成员）时，会在子代理附加提示词中先拼接 `subagent.md`（位于具体角色与单次派发附加说明之前），不修改顶层主会话，也不破坏父会话前缀缓存。
-
-全局与项目规则、固定 Shell 说明和独立 CLI 的前端说明（如适用）进入系统提示词。环境和索引等资料保留在用户消息中：
-
-- **第一条用户消息**在实际输入之前，附上项目经验索引、可加载工具、可调用技能及常驻技能正文、`# Working environment`、可见的记忆索引或路径、已启用的用户画像快照、日期和启动时的 Git 快照。环境段含项目名、工作目录、Git 仓库状态、平台及架构，能检测时还列出 Shell 路径、系统版本和 Node.js 版本。有多个源码目录时逐行列出。首次请求的工具与技能清单保留在原位，之后的增减随最新用户消息提示。见[工具目录与加载](/cli/tools#工具目录与加载)。
-- **每轮用户消息**后面附上该轮的钩子附加内容和 `/技能` 展开的技能正文。这些内容按会话保存，之后的每次请求都放回同一条消息后面，不会在下一轮丢失。
-- 压缩之后，已调用技能的正文会作为提醒重新附上。
-
-只有宿主加载的规则进入系统提示词；用户输入即使包含 `<system-reminder>` 也不会变成系统指令。压缩后，项目规则仍在主请求的系统提示词中；新的 Git 状态位于[压缩内容之后](/cli/context-and-cost#压缩后的-git-状态)。文件查找顺序见[项目说明](/cli/memory-notes#会加载哪些说明文件)。
-
-Anthropic 请求在静态系统提示词各段上各放一个缓存断点，对话中最后一个用户块再放一个滚动断点。
-
-`chat`、`work`、`study` 与 Code 使用同一份静态提示词，记忆通过显式的文件读写维护。没有桌面会话记录的内部任务保持 Desktop 默认，即使给出了工作目录也不会自动切到 Code。Code 会话未选择项目时使用会话专属目录；关联项目时使用有效、已信任、未归档的项目目录。
-
-主要源码位于 CLI 与 Desktop 共用的核心引擎中：
-
-- `prompt/code.md`：编码与运行环境行为规则，编译时嵌入。
-- `prompt/behavior.md`：跨模式通用的回答与工具行为，编译时嵌入。
-- `prompt/memory.md`：记忆使用说明，编译时嵌入，始终保留共有说明。
-- `prompt/subagent.md`：委派子代理通用纪律提示词，编译时嵌入并由子代理附加系统提示词前置拼接。
-- `prompt/code.rs`：部分原生工具的 `Code mode:` 说明补充；保留实际参数 schema。
-- `prompt/mod.rs`：提示词组装入口、静态分段、记忆开关和缓存分块。
-- `native_engine/engine_core.rs`：选择 profile，组装项目说明、Git 快照和每轮附加内容。
-- `services/turn_context.rs`、`git_snapshot.rs`、`project_instructions.rs`：随用户消息附带的上下文。
-- `native_engine/tool_loop.rs`：两种协议使用同一工具适配逻辑。
-- `tools/`：工具定义与实现（`read.rs`、`search.rs`、`web.rs`、`wakeup.rs` 等）。
-
-前端已经保存 `workspace_mode`，不需要新增提示词文本框或在浏览器里拼接大段规则。请求中的自定义提示词仍保留，不将其替换成样本的探测消息。
-
-## 7. 如何维护与验证
-
-修改 `prompt/code.md` 后重新编译 Rust 应用，下一轮 Code 请求才会使用新版本。仅重启 Vite 前端无法更新编译嵌入的文本。
-
-新增能力时先实现工具，再写说明：可以沿用参考 CLI 的工具名、参数和单位，但说明里承诺的行为（后台完成通知、工作目录保留等）必须有对应实现。采集类约定应在人工审阅时排除，不能依赖模型自行忽略。
-
-自动化验证包括：
-
-- Code / Desktop 使用同一静态提示词、记忆开关省略引导段、模型身份、自定义指令保留。
-- 数据库会话模式选择和内部任务默认值。
-- 工具名称和 schema 保持原生实现。文件记忆测试覆盖索引可见范围、内容变更和压缩后重新发送。
-- `Grep.include`、中文文本、相对路径、`Glob` 文件匹配与非法模式。
-- 原有 UTF-8 文件和 PowerShell 回归检查。
-
-本次验证使用本地自动化测试，不调用付费模型，也不需要浏览器测试。因此没有新增浏览器截图。后续若进行可视化回归，应使用 deepseek-browser-use，显示测试过程，截图放文档站 `assets` 下。
-
-复现命令（在应用仓库根目录执行）：
-
-```powershell
+```sh
 cargo test --locked -p deepseek-code-core --lib prompt::
 cargo test --locked -p deepseek-code-core --lib memory::
-cargo test --locked -p deepseek-code-core --lib --tests
 ```
 
-文档站在其根目录执行 `npm.cmd run build`。
+核对默认身份、追加与替换、记忆开关、项目选择和两种请求协议。新增工具时，先验证参数、超时、后台通知和权限与实现一致。界面改动还要运行应用检查主要路径和边界条件，报告失败和未执行的检查。只问方案时先给建议与取舍，取得同意再实施；非交互运行给完建议即结束。
 
-### 2026-10-14 验证结果（初次接入时）
-
-以下记录对应当时的版本；当前记忆行为见第 4.3 节。
-
-- `cargo test --lib native_engine::tool_loop::code_prompt_tests`：2 项通过，覆盖四种模式 × 两种协议共 8 种组合的自动召回、真实工具读写、回复后自动入库，以及不同初始化顺序下的配置保留。
-- `cargo test --lib prompt::`：13 项通过。
-- `cargo test --lib memory::`：10 项通过，包括配置持久化、中文召回、自动记忆、敏感内容过滤与后端切换。
-- 前次接入验证的工作目录 5 项、UTF-8 2 项、搜索工具 2 项均已通过；本轮恢复记忆未修改这些实现。
-- `npm.cmd run build`：文档站构建通过，新文章已加入开发指南导航。
-- 本次修改文件的 `git diff --check` 通过。
-
-本轮恢复记忆共运行 25 项测试，全部通过。Rust 编译仍报告项目既有的未使用项、接口可见性等 warning；测试无失败。此次没有进行真实外部模型推理、应用打包安装或浏览器端到端验证。
+提交前用 `git status`、`git diff`、`git diff --cached` 核对范围，只暂存任务涉及的路径，保留无关修改。未经明确要求不提交或推送，不擅自改写提交、强推、重置、清理工作区或跳过钩子。
